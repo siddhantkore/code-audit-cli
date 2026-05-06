@@ -23,7 +23,9 @@ export type IssueType =
   | 'dependency-risk'
   | 'duplicate-logic'
   | 'missing-test-coverage'
-  | 'config-risk';
+  | 'config-risk'
+  | 'unused-parameter'
+  | 'constant-output';
 
 export interface Issue {
   /** Category of the detected problem */
@@ -39,8 +41,43 @@ export interface Issue {
   description: string;
   /** 0–1 how confident we are this is a real issue */
   confidence: number;
+  /** Stable priority rank, SARIF-style: 0 lowest, 100 highest */
+  rank?: number;
+  /** Why this issue matters in the scanned project */
+  impact?: string;
+  /** Specific recommendation for this issue */
+  recommendation?: string;
+  /** Human-readable confidence explanation */
+  confidenceReason?: string;
+  /** Stable fingerprint for suppression/grouping across runs */
+  fingerprint?: string;
+  /** Suppression source when ignored */
+  suppressedBy?: 'inline' | 'config' | 'cli';
   /** Short code excerpt for context */
   snippet?: string;
+}
+
+export interface IssueGroup {
+  id: string;
+  title: string;
+  type: IssueType;
+  severity: Severity;
+  rank: number;
+  count: number;
+  files: string[];
+  representative: Issue;
+  impact: string;
+  recommendation: string;
+  issueIndexes: number[];
+}
+
+export interface Hotspot {
+  file: string;
+  relativePath: string;
+  rank: number;
+  issueCount: number;
+  highSeverity: number;
+  reasons: string[];
 }
 
 export interface FileAnalysis {
@@ -73,6 +110,18 @@ export interface SubScores {
   sideEffectSafety: number;
 }
 
+export interface ScoreDeduction {
+  score: keyof SubScores | 'overall';
+  points: number;
+  reason: string;
+}
+
+export interface ScoreExplanation {
+  weights: Record<keyof SubScores, number>;
+  deductions: ScoreDeduction[];
+  notes: string[];
+}
+
 export interface AuditSummary {
   totalFiles: number;
   totalIssues: number;
@@ -81,6 +130,7 @@ export interface AuditSummary {
   lowSeverity: number;
   testFiles: number;
   sourceFiles: number;
+  suppressedIssues: number;
 }
 
 export interface AuditResult {
@@ -89,9 +139,14 @@ export interface AuditResult {
   score: number;
   risk: Risk;
   subScores: SubScores;
+  scoreExplanation: ScoreExplanation;
   metrics: ProjectMetrics;
   files: FileAnalysis[];
   issues: Issue[];
+  suppressedIssues: Issue[];
+  issueGroups: IssueGroup[];
+  priorityGroups: IssueGroup[];
+  hotspots: Hotspot[];
   summary: AuditSummary;
   recommendations: string[];
 }
@@ -104,4 +159,6 @@ export interface ScanOptions {
   outputDir?: string;
   verbose?: boolean;
   ignore?: string[];
+  ignoreRules?: string[];
+  configPath?: string;
 }

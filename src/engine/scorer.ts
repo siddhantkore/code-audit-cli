@@ -1,13 +1,20 @@
-import { Issue, AuditResult, SubScores, Risk, FileAnalysis } from '../types';
+import {
+  AuditResult,
+  FileAnalysis,
+  Hotspot,
+  Issue,
+  IssueGroup,
+  Risk,
+  ScoreDeduction,
+  ScoreExplanation,
+  SubScores,
+} from '../types';
 
 interface DeductionConfig {
   high: number;
   medium: number;
   low: number;
 }
-
-// Max total deduction per severity across ALL issues (prevents score going < 0 unfairly)
-const MAX_DEDUCTION = 100;
 
 // Points deducted per issue (scaled by confidence)
 const SEVERITY_WEIGHT: DeductionConfig = {
@@ -20,13 +27,42 @@ const SEVERITY_WEIGHT: DeductionConfig = {
  * Calculate sub-scores based on issue categories.
  * Each sub-score starts at 100 and is penalised by relevant issues.
  */
-function calcSubScores(issues: Issue[], files: FileAnalysis[]): SubScores {
-  const deduct = (relevant: Issue[], maxPenalty: number): number => {
+interface ScoreCalc {
+  subScores: SubScores;
+  explanation: ScoreExplanation;
+}
+
+const SCORE_WEIGHTS: Record<keyof SubScores, number> = {
+  dataIntegrity: 0.30,
+  testReliability: 0.30,
+  logicRobustness: 0.25,
+  sideEffectSafety: 0.15,
+};
+
+function calcSubScores(issues: Issue[], files: FileAnalysis[]): ScoreCalc {
+  const deductions: ScoreDeduction[] = [];
+
+  const deduct = (
+    relevant: Issue[],
+    maxPenalty: number,
+    score: keyof SubScores,
+    reason: string,
+    extraPenalty = 0,
+  ): number => {
     let penalty = 0;
     for (const issue of relevant) {
       penalty += SEVERITY_WEIGHT[issue.severity] * issue.confidence;
     }
-    return Math.max(0, Math.min(100, Math.round(100 - Math.min(penalty, maxPenalty))));
+    const capped = Math.min(penalty, maxPenalty);
+    const total = Math.min(100, capped + extraPenalty);
+    if (total > 0) {
+      deductions.push({
+        score,
+        points: Math.round(total),
+        reason,
+      });
+    }
+    return Math.max(0, Math.min(100, Math.round(100 - total)));
   };
 
   const dataIssues = issues.filter(i =>
@@ -42,7 +78,8 @@ function calcSubScores(issues: Issue[], files: FileAnalysis[]): SubScores {
     i.type === 'dead-logic' || i.type === 'constant-condition' ||
     i.type === 'fragile-function' || i.type === 'high-complexity' ||
     i.type === 'missing-error-handling' || i.type === 'unguarded-input' ||
-    i.type === 'dependency-risk' || i.type === 'duplicate-logic');
+    i.type === 'dependency-risk' || i.type === 'duplicate-logic' ||
+    i.type === 'unused-parameter' || i.type === 'constant-output');
 
   const sideEffectIssues = issues.filter(i =>
     i.type === 'side-effect' || i.type === 'secret-risk');
@@ -55,11 +92,46 @@ function calcSubScores(issues: Issue[], files: FileAnalysis[]): SubScores {
     ? Math.min(35, missingTestIssues.length * 3)
     : 0;
 
+  const subScores = {
+    dataIntegrity: deduct(
+      dataIssues,
+      60,
+      'dataIntegrity',
+      `${dataIssues.length} hardcoded, placeholder, secret, or config findings reduce confidence in real data flow.`,
+    ),
+    testReliability: deduct(
+      testIssues,
+      70,
+      'testReliability',
+      testFileCount === 0
+        ? 'No test files were found, so source behavior has no local regression safety net.'
+        : `${testIssues.length} weak, fake, or missing test coverage findings reduce regression confidence.`,
+      noTestsPenalty + sparseTestsPenalty,
+    ),
+    logicRobustness: deduct(
+      logicIssues,
+      50,
+      'logicRobustness',
+      `${logicIssues.length} complexity, error-handling, dependency, duplicate, or dead-logic findings make behavior harder to trust.`,
+    ),
+    sideEffectSafety: deduct(
+      sideEffectIssues,
+      40,
+      'sideEffectSafety',
+      `${sideEffectIssues.length} side-effect or secret findings can leak state across runtime boundaries.`,
+    ),
+  };
+
   return {
-    dataIntegrity:    deduct(dataIssues,      60),
-    testReliability:  Math.max(0, deduct(testIssues, 70) - noTestsPenalty - sparseTestsPenalty),
-    logicRobustness:  deduct(logicIssues,     50),
-    sideEffectSafety: deduct(sideEffectIssues, 40),
+    subScores,
+    explanation: {
+      weights: SCORE_WEIGHTS,
+      deductions,
+      notes: [
+        'Sub-scores start at 100 and are reduced by severity, calibrated confidence, and category caps.',
+        'Overall score is a weighted average: Data Integrity 30%, Test Reliability 30%, Logic Robustness 25%, Side-Effect Safety 15%.',
+      ],
+    },
   };
 }
 
@@ -118,6 +190,9 @@ function buildRecommendations(issues: Issue[]): string[] {
   if (types.has('config-risk')) {
     recs.add('Review production configuration defaults such as permissive CORS, localhost URLs, and fallback credentials.');
   }
+  if (types.has('unused-parameter') || types.has('constant-output')) {
+    recs.add('Review exported function contracts: unused inputs and constant outputs often reveal generated logic that never became real behavior.');
+  }
 
   if (recs.size === 0) {
     recs.add('No critical issues detected. Continue with manual code review for domain-specific concerns.');
@@ -129,9 +204,18 @@ function buildRecommendations(issues: Issue[]): string[] {
 export function computeResult(
   projectPath: string,
   files: FileAnalysis[],
+  intelligence?: {
+    activeIssues: Issue[];
+    suppressedIssues: Issue[];
+    issueGroups: IssueGroup[];
+    priorityGroups: IssueGroup[];
+    hotspots: Hotspot[];
+  },
 ): AuditResult {
-  const allIssues = files.flatMap(f => f.issues);
-  const subScores = calcSubScores(allIssues, files);
+  const allIssues = intelligence?.activeIssues ?? files.flatMap(f => f.issues);
+  const suppressedIssues = intelligence?.suppressedIssues ?? [];
+  const scoreCalc = calcSubScores(allIssues, files);
+  const subScores = scoreCalc.subScores;
   const metrics = {
     totalLinesOfCode: files.reduce((sum, file) => sum + file.linesOfCode, 0),
     filesWithIssues: files.filter(file => file.issues.length > 0).length,
@@ -142,10 +226,10 @@ export function computeResult(
 
   // Overall score = weighted average of sub-scores
   const score = Math.round(
-    subScores.dataIntegrity    * 0.30 +
-    subScores.testReliability  * 0.30 +
-    subScores.logicRobustness  * 0.25 +
-    subScores.sideEffectSafety * 0.15,
+    subScores.dataIntegrity    * SCORE_WEIGHTS.dataIntegrity +
+    subScores.testReliability  * SCORE_WEIGHTS.testReliability +
+    subScores.logicRobustness  * SCORE_WEIGHTS.logicRobustness +
+    subScores.sideEffectSafety * SCORE_WEIGHTS.sideEffectSafety,
   );
 
   const summary = {
@@ -156,6 +240,7 @@ export function computeResult(
     lowSeverity:    allIssues.filter(i => i.severity === 'low').length,
     testFiles:      files.filter(f => f.isTest).length,
     sourceFiles:    files.filter(f => !f.isTest).length,
+    suppressedIssues: suppressedIssues.length,
   };
 
   return {
@@ -164,9 +249,14 @@ export function computeResult(
     score,
     risk: toRisk(score),
     subScores,
+    scoreExplanation: scoreCalc.explanation,
     metrics,
     files,
     issues: allIssues,
+    suppressedIssues,
+    issueGroups: intelligence?.issueGroups ?? [],
+    priorityGroups: intelligence?.priorityGroups ?? [],
+    hotspots: intelligence?.hotspots ?? [],
     summary,
     recommendations: buildRecommendations(allIssues),
   };

@@ -2,7 +2,11 @@
 
 > Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests, and fragile logic.
 
-[![npm version](https://img.shields.io/npm/v/code-audit.svg)](https://npmjs.com/package/code-audit)
+[![npm version](https://img.shields.io/npm/v/code-audit.svg)](https://www.npmjs.com/package/code-audit)
+[![npm downloads](https://img.shields.io/npm/dm/code-audit.svg)](https://www.npmjs.com/package/code-audit)
+[![license: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](LICENSE)
+[![node](https://img.shields.io/node/v/code-audit.svg)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-ready-3178c6.svg)](tsconfig.json)
 
 ---
 
@@ -66,6 +70,26 @@ code-audit scan ./src --all --output-dir ./reports
 code-audit scan . --ignore "fixtures,mocks"
 ```
 
+### Suppress known/accepted findings
+```bash
+# One-off CLI suppression
+code-audit scan . --ignore-rules hardcoded-data,duplicate-logic
+
+# Inline suppression
+// code-audit-ignore-next-line: hardcoded-data
+const formats = ['jpg', 'png', 'webp'];
+```
+
+`code-audit` also reads `code-audit.config.json` or `.code-audit.json`:
+
+```json
+{
+  "ignoreRules": ["duplicate-logic"],
+  "ignoreFiles": ["fixtures/*", "src/generated/*"],
+  "ignoreFingerprints": ["abc123def456"]
+}
+```
+
 ### Scan a single file
 ```bash
 code-audit scan ./src/userService.ts
@@ -116,6 +140,8 @@ Issues:
 
 ## What It Detects
 
+The CLI report is impact-prioritized by default. Repeated findings are grouped into fix-first sections, hotspots, and score deductions so the report acts as a review queue instead of a raw warning dump.
+
 ### Static Analysis
 | Issue Type | Description |
 |------------|-------------|
@@ -130,6 +156,8 @@ Issues:
 | `secret-risk` | Hardcoded credentials and injection-prone query construction |
 | `dependency-risk` | Circular dependencies and high import fan-in |
 | `duplicate-logic` | Repeated source blocks across files |
+| `unused-parameter` | Function inputs that are accepted but never used |
+| `constant-output` | Exported functions whose observed return paths are constant |
 
 ### Test Analysis
 | Issue Type | Description |
@@ -217,13 +245,31 @@ console.log(result.recommendations); // string[]
     "mediumSeverity": 11,
     "lowSeverity": 0
   },
+  "issueGroups": [
+    {
+      "title": "Missing Error Handling (4 occurrences)",
+      "rank": 84,
+      "impact": "Malformed input, network failures, or database errors can become crashes...",
+      "recommendation": "Add try/catch, .catch(), error boundaries..."
+    }
+  ],
+  "hotspots": [
+    {
+      "file": "src/controllers/dashboardController.js",
+      "rank": 100,
+      "issueCount": 23,
+      "reasons": ["High Complexity Hot Paths", "Hardcoded or Mock Data"]
+    }
+  ],
   "issues": [
     {
       "type": "hardcoded-data",
       "severity": "high",
+      "rank": 58,
       "file": "src/userService.js",
       "line": 4,
       "description": "Function returns a hardcoded array with 3 literal items",
+      "impact": "Hardcoded domain records and static return values can make generated applications look complete without real data flow.",
       "confidence": 0.9
     }
   ],
@@ -236,12 +282,19 @@ console.log(result.recommendations); // string[]
 ## Limitations
 
 - Cannot guarantee 100% accuracy — each issue has a **confidence score**
-- Runtime/intent analysis is not performed — static only
+- Full runtime/intent analysis is not performed; light execution awareness is static only
 - Very large projects (>10k LOC) may be slow
 - Cannot detect all forms of AI hallucination
 
 ---
 
+
+---
+
+## Contributing
+
+Contributions are welcome for new analyzers, better false-positive filtering, report improvements, and documentation fixes. Start with [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
 ## License
 
-MIT
+ISC License (c) 2026 Siddhant Kore. See [LICENSE](LICENSE) for details.

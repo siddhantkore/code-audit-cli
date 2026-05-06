@@ -7,6 +7,7 @@ import { analyzeSideEffects } from './static/sideEffects';
 import { analyzeComplexity } from './static/complexity';
 import { analyzeRobustness } from './static/robustness';
 import { analyzeSecurity } from './static/security';
+import { analyzeExecutionAwareness } from './static/executionAwareness';
 import { analyzeFakeTests } from './test/fakeTest';
 
 export interface AnalyzerContext {
@@ -31,6 +32,7 @@ export function runAnalyzers(ctx: AnalyzerContext): Issue[] {
   issues.push(...analyzeComplexity(ctx.ast, ctx.filePath, ctx.source));
   issues.push(...analyzeRobustness(ctx.ast, ctx.filePath, ctx.source));
   issues.push(...analyzeSecurity(ctx.ast, ctx.filePath, ctx.source));
+  issues.push(...analyzeExecutionAwareness(ctx.ast, ctx.filePath, ctx.source));
 
   // Run test-specific analyzers on test files
   if (ctx.isTest) {

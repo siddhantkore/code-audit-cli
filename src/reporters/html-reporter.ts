@@ -59,8 +59,11 @@ function issueRow(issue: Issue, projectPath: string): string {
       <td><span class="badge ${severityClass(issue.severity)}">${issue.severity}</span></td>
       <td class="mono">${rel}:${issue.line}</td>
       <td class="type-cell">${escapeHTML(issue.type)}</td>
-      <td>${escapeHTML(issue.description)}${snippet}</td>
-      <td class="conf">${Math.round(issue.confidence * 100)}%</td>
+      <td>${escapeHTML(issue.description)}
+        ${issue.impact ? `<div class="impact">${escapeHTML(issue.impact)}</div>` : ''}
+        ${snippet}
+      </td>
+      <td class="conf">${Math.round(issue.confidence * 100)}%<br/>${issue.rank ?? ''}</td>
     </tr>`;
 }
 
@@ -88,6 +91,27 @@ function buildHTML(result: AuditResult): string {
 
   const recItems = recommendations
     .map(r => `<li>${escapeHTML(r)}</li>`)
+    .join('');
+
+  const groupItems = result.issueGroups.slice(0, 12)
+    .map(g => `<div class="group">
+      <div class="group-head">
+        <span class="badge ${severityClass(g.severity)}">${g.severity}</span>
+        <strong>${escapeHTML(g.title)}</strong>
+        <span class="conf">rank ${g.rank}</span>
+      </div>
+      <div class="group-meta">${escapeHTML(g.files.slice(0, 5).join(', '))}${g.files.length > 5 ? ' ...' : ''}</div>
+      <div class="impact">${escapeHTML(g.impact)}</div>
+      <div class="action">${escapeHTML(g.recommendation)}</div>
+    </div>`)
+    .join('');
+
+  const hotspotItems = result.hotspots.slice(0, 8)
+    .map(h => `<li><strong>${escapeHTML(h.relativePath)}</strong> <span class="conf">rank ${h.rank} · ${h.issueCount} issues · ${h.highSeverity} high</span><br/><span>${escapeHTML(h.reasons.join(' · '))}</span></li>`)
+    .join('');
+
+  const scoreItems = result.scoreExplanation.deductions
+    .map(d => `<li><strong>-${d.points} ${escapeHTML(d.score)}</strong> ${escapeHTML(d.reason)}</li>`)
     .join('');
 
   return `<!DOCTYPE html>
@@ -152,6 +176,11 @@ function buildHTML(result: AuditResult): string {
     .mono { font-family:monospace; color:#93c5fd; font-size:.78rem; white-space:nowrap; }
     .type-cell { font-family:monospace; font-size:.75rem; color:#a78bfa; white-space:nowrap; }
     .conf { color:#64748b; font-size:.78rem; white-space:nowrap; }
+    .impact { margin-top:.35rem; color:#cbd5e1; font-size:.8rem; line-height:1.45; }
+    .action { margin-top:.35rem; color:#bfdbfe; font-size:.8rem; line-height:1.45; }
+    .group { background:#1e293b; border:1px solid #334155; border-radius:.5rem; padding:1rem; margin-bottom:.75rem; }
+    .group-head { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+    .group-meta { margin-top:.45rem; font-family:monospace; color:#93c5fd; font-size:.76rem; }
 
     /* Severity badges */
     .badge { font-size:.7rem; font-weight:700; text-transform:uppercase;
@@ -229,6 +258,21 @@ function buildHTML(result: AuditResult): string {
   </div>
 
   <!-- Issues -->
+  <section>
+    <h2>Fix Priority</h2>
+    ${groupItems || '<div class="empty-state">No grouped issues</div>'}
+  </section>
+
+  <section>
+    <h2>Hotspots</h2>
+    ${hotspotItems ? `<ul class="recs">${hotspotItems}</ul>` : '<div class="empty-state">No hotspots</div>'}
+  </section>
+
+  <section>
+    <h2>Score Breakdown</h2>
+    ${scoreItems ? `<ul class="recs">${scoreItems}</ul>` : '<div class="empty-state">No score deductions</div>'}
+  </section>
+
   <section>
     <h2>Issues (${issues.length})</h2>
     ${issues.length === 0

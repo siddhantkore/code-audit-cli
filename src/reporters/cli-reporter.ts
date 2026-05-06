@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { AuditResult, Issue, Severity } from '../types';
+import { AuditResult, Hotspot, Issue, IssueGroup, Severity } from '../types';
 
 // ─── Colour helpers ──────────────────────────────────────────────────────────
 
@@ -46,11 +46,15 @@ function badge(severity: Severity): string {
 function printIssue(issue: Issue, index: number, projectPath: string): void {
   const rel = issue.file.replace(projectPath, '').replace(/^[\\/]/, '');
   const loc  = chalk.cyan(`${rel}:${issue.line}`);
-  const conf = chalk.gray(`(${Math.round(issue.confidence * 100)}% confidence)`);
+  const rank = issue.rank !== undefined ? chalk.gray(`rank ${issue.rank}`) : '';
+  const conf = chalk.gray(`(${Math.round(issue.confidence * 100)}% confidence${rank ? ` · ${rank}` : ''})`);
 
   console.log();
   console.log(`  ${chalk.gray(`${index + 1}.`)} ${badge(issue.severity)}  ${loc}  ${conf}`);
   console.log(`     ${chalk.gray(issue.type)}  →  ${issue.description}`);
+  if (issue.impact) {
+    console.log(`     ${chalk.gray('Impact')}  ${issue.impact}`);
+  }
 
   if (issue.snippet) {
     const lines = issue.snippet.split('\n').slice(0, 3);
@@ -58,6 +62,49 @@ function printIssue(issue: Issue, index: number, projectPath: string): void {
       console.log(`     ${chalk.gray('│')} ${chalk.dim(line)}`);
     }
   }
+}
+
+function printGroup(group: IssueGroup, index: number, projectPath: string): void {
+  const representative = group.representative;
+  const rel = representative.file.replace(projectPath, '').replace(/^[\\/]/, '');
+  const files = group.files.slice(0, 4).join(', ');
+  const more = group.files.length > 4 ? ` +${group.files.length - 4} more` : '';
+
+  console.log();
+  console.log(`  ${chalk.gray(`${index + 1}.`)} ${badge(group.severity)}  ${chalk.white.bold(group.title)}  ${chalk.gray(`rank ${group.rank}`)}`);
+  console.log(`     ${chalk.gray('First seen')} ${chalk.cyan(`${rel}:${representative.line}`)}`);
+  console.log(`     ${chalk.gray('Files')}      ${files}${more}`);
+  console.log(`     ${chalk.gray('Impact')}     ${group.impact}`);
+  console.log(`     ${chalk.gray('Action')}     ${group.recommendation}`);
+}
+
+function printHotspot(hotspot: Hotspot, index: number): void {
+  console.log(
+    `  ${chalk.gray(`${index + 1}.`)} ${chalk.cyan(hotspot.relativePath)}  ` +
+    chalk.gray(`rank ${hotspot.rank} · ${hotspot.issueCount} issues · ${hotspot.highSeverity} high`),
+  );
+  console.log(`     ${chalk.gray(hotspot.reasons.join(' · '))}`);
+}
+
+function selectIssueDetails(issues: Issue[]): Issue[] {
+  const selected: Issue[] = [];
+  const byType = new Map<string, number>();
+  const limits: Record<string, number> = {
+    'missing-test-coverage': 5,
+    'duplicate-logic': 5,
+    'hardcoded-data': 8,
+  };
+
+  for (const issue of issues) {
+    const limit = limits[issue.type] ?? 10;
+    const count = byType.get(issue.type) ?? 0;
+    if (count >= limit) continue;
+    selected.push(issue);
+    byType.set(issue.type, count + 1);
+    if (selected.length >= 30) break;
+  }
+
+  return selected;
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
@@ -108,7 +155,8 @@ export function renderCLI(result: AuditResult): void {
   console.log(chalk.gray(
     `  Files with issues: ${result.metrics.filesWithIssues}   ` +
     `Untested source surfaces: ${result.metrics.sourceFilesWithoutTests}   ` +
-    `Duplicate blocks: ${result.metrics.duplicateBlocks}`,
+    `Duplicate blocks: ${result.metrics.duplicateBlocks}   ` +
+    `Suppressed: ${summary.suppressedIssues}`,
   ));
 
   if (issues.length === 0) {
@@ -116,11 +164,51 @@ export function renderCLI(result: AuditResult): void {
     console.log(chalk.green('  ✓ No issues detected.'));
   }
 
+  // ── Impact-prioritized groups ────────────────────────────────
+  if (result.priorityGroups.length > 0) {
+    console.log();
+    console.log(divider('CRITICAL FIX FIRST'));
+    result.priorityGroups.slice(0, 5).forEach((group, i) => printGroup(group, i, result.projectPath));
+  }
+
+  const stabilityGroups = result.issueGroups
+    .filter(group => !result.priorityGroups.slice(0, 5).some(priority => priority.id === group.id))
+    .slice(0, 5);
+  if (stabilityGroups.length > 0) {
+    console.log();
+    console.log(divider('STABILITY RISKS'));
+    stabilityGroups.forEach((group, i) => printGroup(group, i, result.projectPath));
+  }
+
+  // ── Hotspots ─────────────────────────────────────────────────
+  if (result.hotspots.length > 0) {
+    console.log();
+    console.log(divider('HOTSPOTS'));
+    console.log();
+    result.hotspots.slice(0, 6).forEach(printHotspot);
+  }
+
+  // ── Score explanation ────────────────────────────────────────
+  console.log();
+  console.log(divider('SCORE BREAKDOWN'));
+  console.log();
+  for (const deduction of result.scoreExplanation.deductions) {
+    console.log(`  ${chalk.yellow(`-${deduction.points}`)} ${chalk.white(deduction.score)}  ${chalk.gray(deduction.reason)}`);
+  }
+  if (result.scoreExplanation.deductions.length === 0) {
+    console.log(chalk.green('  No score deductions were applied.'));
+  }
+
   // ── Issue list ────────────────────────────────────────────────
   if (issues.length > 0) {
     console.log();
-    console.log(divider('ISSUES'));
-    issues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
+    console.log(divider('ISSUE DETAILS'));
+    const selectedIssues = selectIssueDetails(issues);
+    selectedIssues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
+    if (issues.length > selectedIssues.length) {
+      console.log();
+      console.log(chalk.gray(`  Showing ${selectedIssues.length} representative ranked issues. JSON/HTML reports include all ${issues.length}.`));
+    }
   }
 
   // ── Recommendations ───────────────────────────────────────────

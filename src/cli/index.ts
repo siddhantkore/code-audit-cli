@@ -40,6 +40,16 @@ program
     'Comma-separated directory names to ignore (in addition to defaults)',
     '',
   )
+  .option(
+    '--ignore-rules <rules>',
+    'Comma-separated issue types to suppress for this run',
+    '',
+  )
+  .option(
+    '--config <file>',
+    'Path to code-audit.config.json',
+    '',
+  )
   .option('--no-color', 'Disable color output')
   .option('--json', 'Shorthand for --output json')
   .option('--html', 'Shorthand for --output html')
@@ -82,12 +92,20 @@ program
     const ignoreList = opts.ignore
       ? (opts.ignore as string).split(',').map((s: string) => s.trim()).filter(Boolean)
       : [];
+    const ignoreRules = opts.ignoreRules
+      ? (opts.ignoreRules as string).split(',').map((s: string) => s.trim()).filter(Boolean)
+      : [];
 
     console.log(chalk.gray(`\n  Scanning ${chalk.white(targetPath)} …`));
 
     let result;
     try {
-      result = await audit({ path: targetPath, ignore: ignoreList });
+      result = await audit({
+        path: targetPath,
+        ignore: ignoreList,
+        ignoreRules,
+        configPath: opts.config || undefined,
+      });
     } catch (err: any) {
       console.error(chalk.red(`\n  ✗ Scan failed: ${err.message}\n`));
       process.exit(1);
@@ -151,6 +169,12 @@ ${chalk.cyan('Test Analysis')}
 ${chalk.cyan('Scoring')}
   Trust Score: 0–100 (Low Risk ≥75 · Medium Risk ≥45 · High Risk <45)
   Sub-scores: Data Integrity · Test Reliability · Logic Robustness · Side-Effect Safety
+
+${chalk.cyan('Suppressions')}
+  Inline: // code-audit-ignore-next-line
+  Inline by rule: // code-audit-ignore-next-line: hardcoded-data
+  CLI: --ignore-rules hardcoded-data,duplicate-logic
+  Config: code-audit.config.json with ignoreRules, ignoreTypes, ignoreFiles, ignoreFingerprints
 `);
   });
 

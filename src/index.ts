@@ -12,6 +12,8 @@ import { parseSource } from './engine/parser';
 import { collectFileFacts } from './engine/facts';
 import { runAnalyzers } from './analyzers';
 import { runProjectAnalyzers, ProjectAnalyzerFile } from './analyzers/project';
+import { loadAuditConfig } from './engine/config';
+import { applyIssueIntelligence } from './engine/issueIntelligence';
 import { computeResult } from './engine/scorer';
 import { AuditResult, ScanOptions, FileAnalysis } from './types';
 
@@ -20,13 +22,16 @@ export { AuditResult, ScanOptions } from './types';
 export async function audit(options: ScanOptions): Promise<AuditResult> {
   const projectPath = path.resolve(options.path);
   const files = scanDirectory(projectPath, options.ignore ?? []);
+  const config = loadAuditConfig(projectPath, options.configPath);
 
   const fileAnalyses: FileAnalysis[] = [];
   const projectFiles: ProjectAnalyzerFile[] = [];
+  const sources = new Map<string, string>();
 
   for (const scannedFile of files) {
     const source = readFile(scannedFile.absolutePath);
     if (!source) continue;
+    sources.set(scannedFile.absolutePath, source);
 
     const ast = parseSource(source, scannedFile.absolutePath);
     const facts = ast ? collectFileFacts(ast) : { imports: [], exports: [], functions: [] };
@@ -62,5 +67,13 @@ export async function audit(options: ScanOptions): Promise<AuditResult> {
     file.issues.sort((a, b) => a.line - b.line);
   }
 
-  return computeResult(projectPath, fileAnalyses);
+  const intelligence = applyIssueIntelligence({
+    projectPath,
+    files: fileAnalyses,
+    sources,
+    config,
+    cliIgnoreRules: options.ignoreRules ?? [],
+  });
+
+  return computeResult(projectPath, fileAnalyses, intelligence);
 }

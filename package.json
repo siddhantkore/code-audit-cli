@@ -10,7 +10,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "ts-node src/cli/index.ts",
-    "prepublishOnly": "npm run build",
+    "lint": "eslint src/**/*.ts",
+    "test": "jest",
+    "prepublishOnly": "npm run lint && npm run build",
     "clean": "rm -rf dist"
   },
   "keywords": [
@@ -22,13 +24,27 @@
     "hallucination-detection"
   ],
   "author": "Siddhant Kore",
-  "license": "ICS",
+  "license": "ISC",
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "CONTRIBUTING.md"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/siddhantkore/code-audit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/siddhantkore/code-audit/issues"
+  },
+  "homepage": "https://github.com/siddhantkore/code-audit#readme",
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "@babel/parser": "^7.24.0",
