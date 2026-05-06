@@ -1,0 +1,232 @@
+# code-audit
+
+> Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests, and fragile logic.
+
+[![npm version](https://img.shields.io/npm/v/code-audit.svg)](https://npmjs.com/package/code-audit)
+
+---
+
+## Why?
+
+AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* valid but contains subtle quality issues:
+
+- Functions that always return the same hardcoded array or object
+- Placeholder data like `user1`, `user2`, `test@example.com`
+- Dead branches: `if (true)`, `if (false)`
+- Tests that trivially pass: `expect(true).toBe(true)`, empty test bodies
+- Hidden side effects: `window.x = ...`, `eval()` calls
+
+`code-audit` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
+
+---
+
+## Install
+
+```bash
+# Run once (no install needed)
+npx code-audit scan ./src
+
+# Or install globally
+npm install -g code-audit
+code-audit scan ./src
+```
+
+---
+
+## Usage
+
+### Basic scan (CLI output)
+```bash
+code-audit scan ./my-project
+```
+
+### Scan with JSON report
+```bash
+code-audit scan ./my-project --json
+```
+
+### Scan with HTML dashboard
+```bash
+code-audit scan ./my-project --html
+```
+
+### All output formats at once
+```bash
+code-audit scan ./my-project --all
+```
+
+### Custom output directory
+```bash
+code-audit scan ./src --all --output-dir ./reports
+```
+
+### Ignore extra directories
+```bash
+code-audit scan . --ignore "fixtures,mocks"
+```
+
+### Scan a single file
+```bash
+code-audit scan ./src/userService.ts
+```
+
+---
+
+## Output Formats
+
+| Flag | Description |
+|------|-------------|
+| *(default)* | Rich CLI report with colors |
+| `--json` | Machine-readable JSON file |
+| `--html` | Self-contained HTML dashboard |
+| `--all`  | All three formats |
+
+Reports are written to `./audit-reports/` by default (`--output-dir` to change).
+
+---
+
+## Example Output
+
+```
+════════════════════ CODE AUDIT REPORT ═════════════════════
+  Project  : /my-project
+  Files    : 12 (9 source, 3 test)
+
+─────────────────────── TRUST SCORE ────────────────────────
+
+  62/100  ███████████████████░░░░░░░░░░░  MEDIUM RISK
+
+──────────────────────── SUB-SCORES ────────────────────────
+
+  Data Integrity       █████████░░░░░░░░░░░  45
+  Test Reliability     █████████░░░░░░░░░░░  46
+  Logic Robustness     ██████████████████░░  89
+  Side-Effect Safety   █████████████████░░░  85
+
+Issues:
+  1.  HIGH   src/userService.js:4  (90% confidence)
+     hardcoded-data  →  Function returns a hardcoded array with 3 literal items
+
+  2.  HIGH   tests/auth.test.js:12  (99% confidence)
+     fake-test  →  expect(true).toBe(true) — trivially true assertion
+```
+
+---
+
+## What It Detects
+
+### Static Analysis
+| Issue Type | Description |
+|------------|-------------|
+| `hardcoded-data` | Functions/variables that always return literal values |
+| `hallucination-pattern` | Synthetic data: user1/user2, test@example.com, [1,2,3,4,5] |
+| `dead-logic` | `if(true)`, `if(false)`, unreachable code after `return` |
+| `constant-condition` | Ternaries/loops with constant boolean conditions |
+| `side-effect` | Global state mutation, `window.*` writes, `eval()` |
+
+### Test Analysis
+| Issue Type | Description |
+|------------|-------------|
+| `fake-test` | `assert(true)`, `expect(true).toBe(true)` |
+| `no-assertion` | Test body with no assertion calls |
+| `empty-test` | Completely empty `it()`/`test()` blocks |
+| `weak-assertion` | `expect()` called with a literal value |
+
+---
+
+## Trust Score
+
+Scores range from **0–100** across four dimensions:
+
+| Sub-Score | Weight | What it measures |
+|-----------|--------|-----------------|
+| Data Integrity | 30% | How real/dynamic the data appears |
+| Test Reliability | 30% | How trustworthy the tests are |
+| Logic Robustness | 25% | How robust branches and conditions are |
+| Side-Effect Safety | 15% | How free of hidden mutations the code is |
+
+**Risk levels:** Low ≥ 75 · Medium ≥ 45 · High < 45
+
+### Exit Codes
+- `0` — Low risk (score ≥ 75)
+- `1` — Medium risk (score 45–74)
+- `2` — High risk (score < 45)
+
+---
+
+## Supported Languages
+
+- JavaScript (`.js`, `.mjs`, `.cjs`)
+- TypeScript (`.ts`)
+- JSX / React (`.jsx`, `.tsx`)
+
+---
+
+## Programmatic API
+
+```typescript
+import { audit } from 'code-audit';
+
+const result = await audit({
+  path: './src',
+  ignore: ['fixtures'],
+});
+
+console.log(result.score);       // 0-100
+console.log(result.risk);        // 'low' | 'medium' | 'high'
+console.log(result.issues);      // Issue[]
+console.log(result.subScores);   // { dataIntegrity, testReliability, ... }
+console.log(result.recommendations); // string[]
+```
+
+---
+
+## JSON Report Structure
+
+```json
+{
+  "score": 62,
+  "risk": "medium",
+  "timestamp": "2026-01-01T00:00:00.000Z",
+  "project": "/path/to/project",
+  "subScores": {
+    "dataIntegrity": 45,
+    "testReliability": 46,
+    "logicRobustness": 89,
+    "sideEffectSafety": 85
+  },
+  "summary": {
+    "totalFiles": 2,
+    "totalIssues": 24,
+    "highSeverity": 13,
+    "mediumSeverity": 11,
+    "lowSeverity": 0
+  },
+  "issues": [
+    {
+      "type": "hardcoded-data",
+      "severity": "high",
+      "file": "src/userService.js",
+      "line": 4,
+      "description": "Function returns a hardcoded array with 3 literal items",
+      "confidence": 0.9
+    }
+  ],
+  "recommendations": [...]
+}
+```
+
+---
+
+## Limitations
+
+- Cannot guarantee 100% accuracy — each issue has a **confidence score**
+- Runtime/intent analysis is not performed — static only
+- Very large projects (>10k LOC) may be slow
+- Cannot detect all forms of AI hallucination
+
+---
+
+## License
+
+MIT

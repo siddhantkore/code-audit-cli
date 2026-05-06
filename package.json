@@ -1,0 +1,45 @@
+{
+  "name": "code-audit",
+  "version": "1.0.0",
+  "description": "Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests & fragile logic",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "code-audit": "dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/cli/index.ts",
+    "prepublishOnly": "npm run build",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "code-audit",
+    "ai-code",
+    "static-analysis",
+    "code-quality",
+    "trust-score",
+    "hallucination-detection"
+  ],
+  "author": "Siddhant Kore",
+  "license": "ICS",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.24.0",
+    "@babel/traverse": "^7.24.0",
+    "@babel/types": "^7.24.0",
+    "chalk": "^4.1.2",
+    "commander": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/babel__traverse": "^7.20.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

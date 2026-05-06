@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Code Audit — test-project</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+           background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 2rem; }
+    h1, h2, h3 { font-weight: 700; }
+    a { color: #60a5fa; }
+
+    .header { display:flex; align-items:center; justify-content:space-between;
+              border-bottom:1px solid #1e293b; padding-bottom:1.5rem; margin-bottom:2rem; }
+    .header h1 { font-size:1.5rem; color:#f8fafc; }
+    .header .meta { font-size:.82rem; color:#64748b; text-align:right; line-height:1.6; }
+
+    .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.25rem; margin-bottom:2rem; }
+    .card { background:#1e293b; border-radius:.75rem; padding:1.5rem; border:1px solid #334155; }
+    .card h3 { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em;
+               color:#64748b; margin-bottom:.75rem; }
+
+    /* Score card */
+    .score-card { display:flex; flex-direction:column; align-items:center; }
+    .gauge-wrapper svg.gauge { width:200px; }
+    .risk-badge { margin-top:.5rem; font-size:.85rem; font-weight:700;
+                  text-transform:uppercase; letter-spacing:.08em; padding:.2rem .8rem;
+                  border-radius:999px; }
+    .risk-low  { background:#14532d; color:#86efac; }
+    .risk-med  { background:#713f12; color:#fde68a; }
+    .risk-high { background:#7f1d1d; color:#fca5a5; }
+
+    /* Sub-scores */
+    .subscore-row { display:grid; grid-template-columns:140px 1fr 36px;
+                    align-items:center; gap:.75rem; margin-bottom:.6rem; }
+    .subscore-label { font-size:.83rem; color:#94a3b8; }
+    .subscore-track { background:#0f172a; border-radius:999px; height:8px; overflow:hidden; }
+    .subscore-fill  { height:8px; border-radius:999px; transition:width .4s; }
+    .subscore-val   { font-size:.85rem; font-weight:700; text-align:right; }
+
+    /* Summary counters */
+    .stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.75rem; }
+    .stat { text-align:center; }
+    .stat .num { font-size:2rem; font-weight:700; line-height:1.1; }
+    .stat .lbl { font-size:.75rem; color:#64748b; margin-top:.2rem; text-transform:uppercase; }
+    .num-high   { color:#ef4444; }
+    .num-med    { color:#f59e0b; }
+    .num-low    { color:#60a5fa; }
+
+    /* Issues table */
+    section { margin-bottom:2rem; }
+    section h2 { font-size:1rem; margin-bottom:1rem; color:#f1f5f9;
+                 border-bottom:1px solid #1e293b; padding-bottom:.5rem; }
+    table { width:100%; border-collapse:collapse; font-size:.83rem; }
+    th { background:#1e293b; color:#94a3b8; text-align:left; padding:.6rem .75rem;
+         font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; }
+    td { padding:.55rem .75rem; border-bottom:1px solid #1e293b; vertical-align:top; }
+    tr:hover td { background:#1e293b40; }
+    .mono { font-family:monospace; color:#93c5fd; font-size:.78rem; white-space:nowrap; }
+    .type-cell { font-family:monospace; font-size:.75rem; color:#a78bfa; white-space:nowrap; }
+    .conf { color:#64748b; font-size:.78rem; white-space:nowrap; }
+
+    /* Severity badges */
+    .badge { font-size:.7rem; font-weight:700; text-transform:uppercase;
+             padding:.15rem .5rem; border-radius:.25rem; white-space:nowrap; }
+    .sev-high { background:#7f1d1d; color:#fca5a5; }
+    .sev-med  { background:#713f12; color:#fde68a; }
+    .sev-low  { background:#1e3a5f; color:#93c5fd; }
+
+    /* Snippet */
+    pre.snippet { background:#0f172a; border-left:3px solid #334155;
+                  margin-top:.4rem; padding:.4rem .6rem; font-size:.72rem;
+                  border-radius:.25rem; overflow-x:auto; color:#94a3b8;
+                  max-height:60px; white-space:pre-wrap; }
+
+    /* Recommendations */
+    ul.recs { list-style:none; display:flex; flex-direction:column; gap:.6rem; }
+    ul.recs li { background:#1e293b; border-left:3px solid #3b82f6;
+                 padding:.6rem .9rem; border-radius:.25rem; font-size:.85rem;
+                 line-height:1.5; }
+
+    .empty-state { text-align:center; padding:2rem; color:#64748b; font-style:italic; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1>🔍 Code Audit Report</h1>
+      <div style="color:#64748b;font-size:.85rem;margin-top:.3rem">test-project</div>
+    </div>
+    <div class="meta">
+      <div>5/6/2026, 7:03:19 PM</div>
+      <div>2 files &nbsp;·&nbsp; 24 issues</div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <!-- Score card -->
+    <div class="card score-card">
+      <h3>Trust Score</h3>
+      
+  <div class="gauge-wrapper">
+    <svg class="gauge" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 10 100 A 90 90 0 0 1 190 100" stroke="#1e293b" stroke-width="18" fill="none"/>
+      <path d="M 10 100 A 90 90 0 0 1 190 100" stroke="#f59e0b" stroke-width="18" fill="none"
+        stroke-dasharray="497.5218702222222 282.74"
+        stroke-linecap="round"/>
+      <text x="100" y="95" text-anchor="middle" fill="#f59e0b" font-size="38" font-weight="bold" font-family="monospace">62</text>
+      <text x="100" y="108" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="sans-serif">/ 100</text>
+    </svg>
+  </div>
+      <div class="risk-badge risk-med">medium risk</div>
+    </div>
+
+    <!-- Sub-scores -->
+    <div class="card">
+      <h3>Sub-Scores</h3>
+      
+    <div class="subscore-row">
+      <span class="subscore-label">Data Integrity</span>
+      <div class="subscore-track">
+        <div class="subscore-fill" style="width:45%;background:#f59e0b"></div>
+      </div>
+      <span class="subscore-val" style="color:#f59e0b">45</span>
+    </div>
+    <div class="subscore-row">
+      <span class="subscore-label">Test Reliability</span>
+      <div class="subscore-track">
+        <div class="subscore-fill" style="width:46%;background:#f59e0b"></div>
+      </div>
+      <span class="subscore-val" style="color:#f59e0b">46</span>
+    </div>
+    <div class="subscore-row">
+      <span class="subscore-label">Logic Robustness</span>
+      <div class="subscore-track">
+        <div class="subscore-fill" style="width:89%;background:#22c55e"></div>
+      </div>
+      <span class="subscore-val" style="color:#22c55e">89</span>
+    </div>
+    <div class="subscore-row">
+      <span class="subscore-label">Side-Effect Safety</span>
+      <div class="subscore-track">
+        <div class="subscore-fill" style="width:85%;background:#22c55e"></div>
+      </div>
+      <span class="subscore-val" style="color:#22c55e">85</span>
+    </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="card">
+      <h3>Issue Breakdown</h3>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="num num-high">13</div>
+          <div class="lbl">High</div>
+        </div>
+        <div class="stat">
+          <div class="num num-med">11</div>
+          <div class="lbl">Medium</div>
+        </div>
+        <div class="stat">
+          <div class="num num-low">0</div>
+          <div class="lbl">Low</div>
+        </div>
+      </div>
+      <div style="margin-top:1.25rem;font-size:.8rem;color:#64748b;line-height:1.8">
+        <div>Source files: <strong style="color:#e2e8f0">1</strong></div>
+        <div>Test files:   <strong style="color:#e2e8f0">1</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Issues -->
+  <section>
+    <h2>Issues (24)</h2>
+    <table>
+          <thead><tr>
+            <th>Severity</th><th>Location</th><th>Type</th><th>Description</th><th>Conf.</th>
+          </tr></thead>
+          <tbody>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:4</td>
+      <td class="type-cell">hardcoded-data</td>
+      <td>Function returns a hardcoded array with 3 literal items — replace with real data source.<pre class="snippet">return [</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:4</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Array of 3 objects contains 6 synthetic/placeholder field values — likely AI-generated mock dataset.<pre class="snippet">return [</pre></td>
+      <td class="conf">88%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:16</td>
+      <td class="type-cell">dead-logic</td>
+      <td>Constant condition: if(true) — the else branch will never execute.<pre class="snippet">if (true) {</pre></td>
+      <td class="conf">98%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:22</td>
+      <td class="type-cell">hardcoded-data</td>
+      <td>Function returns a hardcoded array with 5 literal items — replace with real data source.<pre class="snippet">return [1, 2, 3, 4, 5];</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:28</td>
+      <td class="type-cell">side-effect</td>
+      <td>Global state mutation: assignment to 'window.userCount'. Avoid polluting global scope.<pre class="snippet">window.userCount = ++globalUserCount;</pre></td>
+      <td class="conf">92%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:32</td>
+      <td class="type-cell">side-effect</td>
+      <td>eval() call detected — executes arbitrary code, major security risk.<pre class="snippet">return eval(input);</pre></td>
+      <td class="conf">99%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">src/userService.js:35</td>
+      <td class="type-cell">hardcoded-data</td>
+      <td>Function 'getUserStatus' always returns hardcoded/literal data — likely a mock or stub.<pre class="snippet">export function getUserStatus(user) {</pre></td>
+      <td class="conf">85%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:5</td>
+      <td class="type-cell">fake-test</td>
+      <td>expect(true).toBe(true) — trivially true assertion that tests nothing.<pre class="snippet">expect(true).toBe(true);</pre></td>
+      <td class="conf">99%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:8</td>
+      <td class="type-cell">no-assertion</td>
+      <td>Test &quot;should find user by id&quot; has no assertions — it will always pass regardless of logic.<pre class="snippet">test('should find user by id', () =&gt; {</pre></td>
+      <td class="conf">92%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:17</td>
+      <td class="type-cell">fake-test</td>
+      <td>assert(true) — trivial assertion that always passes and tests nothing.<pre class="snippet">assert(true);</pre></td>
+      <td class="conf">99%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:18</td>
+      <td class="type-cell">fake-test</td>
+      <td>assert(literal === literal) — always evaluates to the same value, tests nothing real.<pre class="snippet">assert(1 === 1);</pre></td>
+      <td class="conf">97%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:19</td>
+      <td class="type-cell">fake-test</td>
+      <td>expect(42).toBe(42) — same literal compared to itself, not testing real logic.<pre class="snippet">expect(42).toBe(42);</pre></td>
+      <td class="conf">98%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-high">high</span></td>
+      <td class="mono">__tests__/userService.test.js:22</td>
+      <td class="type-cell">empty-test</td>
+      <td>Empty test body: it(&quot;empty test&quot;) has no code — provides false coverage confidence.<pre class="snippet">it('empty test', () =&gt; {});</pre></td>
+      <td class="conf">99%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:5</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Sequential placeholder value detected: &quot;user1&quot;. Looks like AI-generated fake data.<pre class="snippet">{ id: 1, name: &quot;user1&quot;, email: &quot;user1@test.com&quot;, role: &quot;admin&quot; },</pre></td>
+      <td class="conf">80%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:5</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Synthetic email address detected: &quot;user1@test.com&quot;. Use realistic test fixtures or a faker library.<pre class="snippet">{ id: 1, name: &quot;user1&quot;, email: &quot;user1@test.com&quot;, role: &quot;admin&quot; },</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:6</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Sequential placeholder value detected: &quot;user2&quot;. Looks like AI-generated fake data.<pre class="snippet">{ id: 2, name: &quot;user2&quot;, email: &quot;user2@test.com&quot;, role: &quot;editor&quot; },</pre></td>
+      <td class="conf">80%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:6</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Synthetic email address detected: &quot;user2@test.com&quot;. Use realistic test fixtures or a faker library.<pre class="snippet">{ id: 2, name: &quot;user2&quot;, email: &quot;user2@test.com&quot;, role: &quot;editor&quot; },</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:7</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Sequential placeholder value detected: &quot;user3&quot;. Looks like AI-generated fake data.<pre class="snippet">{ id: 3, name: &quot;user3&quot;, email: &quot;user3@test.com&quot;, role: &quot;viewer&quot; },</pre></td>
+      <td class="conf">80%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:7</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Synthetic email address detected: &quot;user3@test.com&quot;. Use realistic test fixtures or a faker library.<pre class="snippet">{ id: 3, name: &quot;user3&quot;, email: &quot;user3@test.com&quot;, role: &quot;viewer&quot; },</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:12</td>
+      <td class="type-cell">hardcoded-data</td>
+      <td>Function returns a fully hardcoded object — consider using a real model or factory.<pre class="snippet">return { id: 1, name: &quot;John Doe&quot;, email: &quot;john@example.com&quot; };</pre></td>
+      <td class="conf">75%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:22</td>
+      <td class="type-cell">hallucination-pattern</td>
+      <td>Sequential integer array [1, 2, 3, 4, 5] detected. Looks like placeholder/mock data.<pre class="snippet">return [1, 2, 3, 4, 5];</pre></td>
+      <td class="conf">85%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">src/userService.js:40</td>
+      <td class="type-cell">dead-logic</td>
+      <td>Unreachable code: statement after return/throw will never execute.<pre class="snippet">console.log(&quot;never runs&quot;);</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">__tests__/userService.test.js:5</td>
+      <td class="type-cell">weak-assertion</td>
+      <td>expect() called with a literal value — assertion doesn't test real behaviour.<pre class="snippet">expect(true).toBe(true);</pre></td>
+      <td class="conf">90%</td>
+    </tr>
+    <tr>
+      <td><span class="badge sev-med">medium</span></td>
+      <td class="mono">__tests__/userService.test.js:19</td>
+      <td class="type-cell">weak-assertion</td>
+      <td>expect() called with a literal value — assertion doesn't test real behaviour.<pre class="snippet">expect(42).toBe(42);</pre></td>
+      <td class="conf">90%</td>
+    </tr></tbody>
+        </table>
+  </section>
+
+  <!-- Recommendations -->
+  <section>
+    <h2>Recommendations</h2>
+    <ul class="recs"><li>Replace static/mock return values with real data sources or proper dependency injection.</li><li>Remove placeholder data (user1/user2, test@example.com, sequential IDs) — use realistic fixtures or a seeding library.</li><li>Remove dead branches (if(true), if(false), constant ternaries) — they indicate incomplete or AI-generated scaffolding.</li><li>Strengthen tests: avoid trivial assertions like expect(true).toBe(true) and ensure every test has meaningful assertions.</li><li>Complete empty test bodies — empty it() / test() blocks provide false coverage confidence.</li><li>Avoid mutating global state (window/global assignments) inside utility functions; prefer pure functions.</li></ul>
+  </section>
+</body>
+</html>

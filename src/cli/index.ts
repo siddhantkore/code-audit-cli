@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+
+import { Command } from 'commander';
+import chalk from 'chalk';
+import * as path from 'path';
+import * as fs from 'fs';
+import { audit } from '../index';
+import { renderCLI } from '../reporters/cli-reporter';
+import { writeJSONReport } from '../reporters/json-reporter';
+import { writeHTMLReport } from '../reporters/html-reporter';
+
+const program = new Command();
+
+program
+  .name('code-audit')
+  .description(
+    chalk.bold('code-audit') +
+    ' — Static audit tool for AI-generated code.\n' +
+    '  Detects hardcoded data, hallucinations, weak tests, and fragile logic.',
+  )
+  .version('1.0.0', '-v, --version');
+
+// ─── scan command ─────────────────────────────────────────────────────────────
+
+program
+  .command('scan [path]', { isDefault: true })
+  .description('Scan a directory or file and generate a trust report')
+  .option(
+    '-o, --output <formats>',
+    'Output formats: cli, json, html, all  (comma-separated)',
+    'cli',
+  )
+  .option(
+    '-d, --output-dir <dir>',
+    'Directory to write json/html reports into',
+    './audit-reports',
+  )
+  .option(
+    '--ignore <dirs>',
+    'Comma-separated directory names to ignore (in addition to defaults)',
+    '',
+  )
+  .option('--no-color', 'Disable color output')
+  .option('--json', 'Shorthand for --output json')
+  .option('--html', 'Shorthand for --output html')
+  .option('--all', 'Shorthand for --output all')
+  .action(async (scanPath: string | undefined, opts) => {
+    const targetPath = scanPath
+      ? path.resolve(scanPath)
+      : process.cwd();
+
+    // Validate path
+    if (!fs.existsSync(targetPath)) {
+      console.error(chalk.red(`\n  ✗ Path not found: ${targetPath}\n`));
+      process.exit(1);
+    }
+
+    // Resolve output formats
+    let outputFormats: string[] = [];
+    if (opts.all)  outputFormats = ['cli', 'json', 'html'];
+    else if (opts.json) outputFormats = ['json'];
+    else if (opts.html) outputFormats = ['html'];
+    else {
+      outputFormats = (opts.output as string)
+        .split(',')
+        .map((f: string) => f.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    // Always include CLI unless explicitly suppressed
+    if (!outputFormats.includes('cli') &&
+        !outputFormats.includes('json') &&
+        !outputFormats.includes('html')) {
+      outputFormats = ['cli'];
+    }
+
+    // If only json/html requested, also show a short summary in CLI
+    const showCLI = outputFormats.includes('cli') ||
+                    outputFormats.includes('all') ||
+                    (!outputFormats.includes('json') && !outputFormats.includes('html'));
+
+    const ignoreList = opts.ignore
+      ? (opts.ignore as string).split(',').map((s: string) => s.trim()).filter(Boolean)
+      : [];
+
+    console.log(chalk.gray(`\n  Scanning ${chalk.white(targetPath)} …`));
+
+    let result;
+    try {
+      result = await audit({ path: targetPath, ignore: ignoreList });
+    } catch (err: any) {
+      console.error(chalk.red(`\n  ✗ Scan failed: ${err.message}\n`));
+      process.exit(1);
+    }
+
+    // ── Output ─────────────────────────────────────────────────
+    if (showCLI || outputFormats.includes('cli') || outputFormats.includes('all')) {
+      renderCLI(result);
+    }
+
+    const outputDir = path.resolve(opts.outputDir as string);
+
+    if (outputFormats.includes('json') || outputFormats.includes('all')) {
+      const jsonPath = writeJSONReport(result, outputDir);
+      console.log(chalk.green(`  ✓ JSON report written to: `) + chalk.cyan(jsonPath));
+    }
+
+    if (outputFormats.includes('html') || outputFormats.includes('all')) {
+      const htmlPath = writeHTMLReport(result, outputDir);
+      console.log(chalk.green(`  ✓ HTML report written to: `) + chalk.cyan(htmlPath));
+      console.log(chalk.gray(`    Open in browser: `) + chalk.white(`file://${htmlPath}`));
+    }
+
+    console.log();
+
+    // Exit code reflects risk level
+    if (result.risk === 'high')   process.exit(2);
+    if (result.risk === 'medium') process.exit(1);
+    process.exit(0);
+  });
+
+// ─── info command ─────────────────────────────────────────────────────────────
+
+program
+  .command('info')
+  .description('Show what code-audit checks for')
+  .action(() => {
+    console.log(`
+${chalk.bold('code-audit — Detection Capabilities')}
+
+${chalk.cyan('Static Analysis')}
+  ${chalk.yellow('hardcoded-data')}       Functions / variables that always return literal values
+  ${chalk.yellow('hallucination-pattern')} Synthetic data: user1/user2, test@example.com, sequential IDs
+  ${chalk.yellow('dead-logic')}           if(true), if(false), unreachable code after return
+  ${chalk.yellow('constant-condition')}   Ternaries and loops with constant boolean conditions
+  ${chalk.yellow('side-effect')}          Global state mutation, window/global assignments, eval()
+
+${chalk.cyan('Test Analysis')}
+  ${chalk.yellow('fake-test')}            assert(true), expect(true).toBe(true)
+  ${chalk.yellow('no-assertion')}         Test body with no assertion calls
+  ${chalk.yellow('empty-test')}           Completely empty it()/test() blocks
+  ${chalk.yellow('weak-assertion')}       expect() called with a literal value
+
+${chalk.cyan('Scoring')}
+  Trust Score: 0–100 (Low Risk ≥75 · Medium Risk ≥45 · High Risk <45)
+  Sub-scores: Data Integrity · Test Reliability · Logic Robustness · Side-Effect Safety
+`);
+  });
+
+program.parse(process.argv);
