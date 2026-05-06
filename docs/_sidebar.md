@@ -1,0 +1,18 @@
+- Getting Started
+  - [Overview](README.md)
+  - [Installation](getting-started.md)
+  - [CLI Reference](cli.md)
+  - [Configuration](configuration.md)
+  - [Suppressions](suppressions.md)
+- Reports
+  - [Report Model](reports.md)
+  - [Scoring](scoring.md)
+  - [JSON Output](json-output.md)
+- Internals
+  - [Architecture](architecture.md)
+  - [Analyzers](analyzers.md)
+  - [Issue Intelligence](issue-intelligence.md)
+- Maintainers
+  - [Development](development.md)
+  - [Release Checklist](release.md)
+  - [Troubleshooting](troubleshooting.md)

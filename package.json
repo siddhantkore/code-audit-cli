@@ -29,7 +29,8 @@
     "dist",
     "README.md",
     "LICENSE",
-    "CONTRIBUTING.md"
+    "CONTRIBUTING.md",
+    "docs"
   ],
   "repository": {
     "type": "git",

@@ -110,6 +110,18 @@ Reports are written to `./audit-reports/` by default (`--output-dir` to change).
 
 ---
 
+## Documentation
+
+Detailed documentation lives in [docs/](docs/README.md). It includes the CLI reference, configuration, suppressions, report model, scoring, analyzer behavior, architecture, development workflow, release checklist, and troubleshooting guide.
+
+The docs are organized as a Docsify site and can also be read directly as Markdown files.
+
+```bash
+npx docsify-cli serve docs
+```
+
+---
+
 ## Example Output
 
 ```
@@ -285,9 +297,6 @@ console.log(result.recommendations); // string[]
 - Full runtime/intent analysis is not performed; light execution awareness is static only
 - Very large projects (>10k LOC) may be slow
 - Cannot detect all forms of AI hallucination
-
----
-
 
 ---
 
