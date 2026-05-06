@@ -38,11 +38,24 @@ function isMockArray(node: t.ArrayExpression): boolean {
 
 /** Returns true if an object looks like a mock data record */
 function isMockObject(node: t.ObjectExpression): boolean {
-  if (node.properties.length < 2) return false;
+  if (node.properties.length < 3) return false;
+  const keys = node.properties
+    .filter(t.isObjectProperty)
+    .map(p => t.isIdentifier(p.key) ? p.key.name : t.isStringLiteral(p.key) ? p.key.value : '');
+  const dataKeys = /^(id|name|title|email|phone|address|city|price|amount|status|role|description|image|photo|avatar|category|slug)$/i;
+  const looksLikeRecord = node.properties.length >= 4 || keys.some(key => dataKeys.test(key));
+  if (!looksLikeRecord) return false;
+
   return node.properties.every(p => {
     if (!t.isObjectProperty(p)) return false;
     return isLiteralExpression(p.value as t.Expression);
   });
+}
+
+function isDataLiteralExpression(node: t.Node | null | undefined): boolean {
+  if (t.isArrayExpression(node)) return isMockArray(node);
+  if (t.isObjectExpression(node)) return isMockObject(node);
+  return false;
 }
 
 export function analyzeHardcodedData(
@@ -116,7 +129,7 @@ export function analyzeHardcodedData(
       const arg = node.argument;
       if (!arg) return;
 
-      if (isLiteralExpression(arg)) {
+      if (isDataLiteralExpression(arg)) {
         top.literalReturns++;
       }
 
@@ -131,13 +144,10 @@ export function analyzeHardcodedData(
           confidence: 0.90,
           snippet: getSnippet(source, node.loc?.start.line ?? 0),
         });
-        // Mark as literal so the parent function check doesn't double-report
-        top.literalReturns++;
       }
 
       // Flag hardcoded object records
       if (t.isObjectExpression(arg) && isMockObject(arg)) {
-        top.literalReturns++;
         issues.push({
           type: 'hardcoded-data',
           severity: 'medium',

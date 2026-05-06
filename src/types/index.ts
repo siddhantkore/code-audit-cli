@@ -15,7 +15,15 @@ export type IssueType =
   | 'no-assertion'
   | 'empty-test'
   | 'constant-condition'
-  | 'fragile-function';
+  | 'fragile-function'
+  | 'high-complexity'
+  | 'missing-error-handling'
+  | 'unguarded-input'
+  | 'secret-risk'
+  | 'dependency-risk'
+  | 'duplicate-logic'
+  | 'missing-test-coverage'
+  | 'config-risk';
 
 export interface Issue {
   /** Category of the detected problem */
@@ -41,6 +49,17 @@ export interface FileAnalysis {
   issues: Issue[];
   isTest: boolean;
   linesOfCode: number;
+  imports?: string[];
+  exports?: string[];
+  functions?: string[];
+}
+
+export interface ProjectMetrics {
+  totalLinesOfCode: number;
+  filesWithIssues: number;
+  sourceFilesWithoutTests: number;
+  dependencyEdges: number;
+  duplicateBlocks: number;
 }
 
 export interface SubScores {
@@ -70,6 +89,7 @@ export interface AuditResult {
   score: number;
   risk: Risk;
   subScores: SubScores;
+  metrics: ProjectMetrics;
   files: FileAnalysis[];
   issues: Issue[];
   summary: AuditSummary;

@@ -221,6 +221,9 @@ function buildHTML(result: AuditResult): string {
       <div style="margin-top:1.25rem;font-size:.8rem;color:#64748b;line-height:1.8">
         <div>Source files: <strong style="color:#e2e8f0">${summary.sourceFiles}</strong></div>
         <div>Test files:   <strong style="color:#e2e8f0">${summary.testFiles}</strong></div>
+        <div>LOC:          <strong style="color:#e2e8f0">${result.metrics.totalLinesOfCode}</strong></div>
+        <div>Dependency edges: <strong style="color:#e2e8f0">${result.metrics.dependencyEdges}</strong></div>
+        <div>Untested surfaces: <strong style="color:#e2e8f0">${result.metrics.sourceFilesWithoutTests}</strong></div>
       </div>
     </div>
   </div>

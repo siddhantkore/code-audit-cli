@@ -71,6 +71,7 @@ export function renderCLI(result: AuditResult): void {
   console.log(chalk.gray(`  Project  : ${result.projectPath}`));
   console.log(chalk.gray(`  Scanned  : ${new Date(result.timestamp).toLocaleString()}`));
   console.log(chalk.gray(`  Files    : ${summary.totalFiles} (${summary.sourceFiles} source, ${summary.testFiles} test)`));
+  console.log(chalk.gray(`  LOC      : ${result.metrics.totalLinesOfCode}   Dependency edges: ${result.metrics.dependencyEdges}`));
   console.log();
 
   // ── Trust Score ─────────────────────────────────────────────
@@ -104,6 +105,11 @@ export function renderCLI(result: AuditResult): void {
     `${chalk.yellow.bold(summary.mediumSeverity + ' medium')}   ` +
     `${chalk.blue.bold(summary.lowSeverity + ' low')}`,
   );
+  console.log(chalk.gray(
+    `  Files with issues: ${result.metrics.filesWithIssues}   ` +
+    `Untested source surfaces: ${result.metrics.sourceFilesWithoutTests}   ` +
+    `Duplicate blocks: ${result.metrics.duplicateBlocks}`,
+  ));
 
   if (issues.length === 0) {
     console.log();

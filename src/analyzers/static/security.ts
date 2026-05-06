@@ -1,0 +1,150 @@
+import traverse from '@babel/traverse';
+import * as t from '@babel/types';
+import { Issue } from '../../types';
+import { ParsedAST, getSnippet } from '../../engine/parser';
+
+const SECRET_NAME = /(api[_-]?key|secret|token|password|passwd|private[_-]?key|client[_-]?secret|access[_-]?key)/i;
+const SECRET_VALUE = /^(sk-[A-Za-z0-9]{16,}|pk_[A-Za-z0-9]{16,}|[A-Za-z0-9_=-]{32,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+
+function propertyName(node: t.ObjectProperty['key']): string | null {
+  if (t.isIdentifier(node)) return node.name;
+  if (t.isStringLiteral(node)) return node.value;
+  return null;
+}
+
+function memberName(node: t.MemberExpression): string {
+  const prop = t.isIdentifier(node.property)
+    ? node.property.name
+    : t.isStringLiteral(node.property)
+      ? node.property.value
+      : '?';
+  if (t.isIdentifier(node.object)) return `${node.object.name}.${prop}`;
+  return prop;
+}
+
+export function analyzeSecurity(
+  ast: ParsedAST,
+  filePath: string,
+  source: string,
+): Issue[] {
+  const issues: Issue[] = [];
+
+  try {
+    traverse(ast, {
+      VariableDeclarator(nodePath: any) {
+        const node = nodePath.node as t.VariableDeclarator;
+        if (!t.isIdentifier(node.id) || !t.isStringLiteral(node.init)) return;
+        const line = node.loc?.start.line ?? 0;
+        if (SECRET_NAME.test(node.id.name) && SECRET_VALUE.test(node.init.value)) {
+          issues.push({
+            type: 'secret-risk',
+            severity: 'high',
+            file: filePath,
+            line,
+            description: `Possible hardcoded secret in variable '${node.id.name}'. Move credentials to environment or secret storage.`,
+            confidence: 0.90,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      ObjectProperty(nodePath: any) {
+        const node = nodePath.node as t.ObjectProperty;
+        if (!t.isStringLiteral(node.value)) return;
+        const key = propertyName(node.key);
+        const line = node.loc?.start.line ?? 0;
+
+        if (key && SECRET_NAME.test(key) && SECRET_VALUE.test(node.value.value)) {
+          issues.push({
+            type: 'secret-risk',
+            severity: 'high',
+            file: filePath,
+            line,
+            description: `Possible hardcoded secret in object property '${key}'.`,
+            confidence: 0.88,
+            snippet: getSnippet(source, line),
+          });
+        }
+
+        if (key === 'origin' && node.value.value === '*') {
+          issues.push({
+            type: 'config-risk',
+            severity: 'medium',
+            file: filePath,
+            line,
+            description: 'CORS origin is set to "*"; review this before production deployment.',
+            confidence: 0.82,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      AssignmentExpression(nodePath: any) {
+        const node = nodePath.node as t.AssignmentExpression;
+        if (!t.isMemberExpression(node.left)) return;
+        const line = node.loc?.start.line ?? 0;
+        const left = memberName(node.left);
+
+        if (left.endsWith('innerHTML')) {
+          issues.push({
+            type: 'side-effect',
+            severity: 'medium',
+            file: filePath,
+            line,
+            description: `Direct '${left}' assignment can introduce XSS if data is user-controlled.`,
+            confidence: 0.78,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      JSXAttribute(nodePath: any) {
+        const node = nodePath.node as t.JSXAttribute;
+        const line = node.loc?.start.line ?? 0;
+        if (t.isJSXIdentifier(node.name) && node.name.name === 'dangerouslySetInnerHTML') {
+          issues.push({
+            type: 'side-effect',
+            severity: 'high',
+            file: filePath,
+            line,
+            description: 'dangerouslySetInnerHTML requires explicit sanitization; verify this data path manually.',
+            confidence: 0.90,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      TemplateLiteral(nodePath: any) {
+        const parent = nodePath.parent;
+        const line = nodePath.node.loc?.start.line ?? 0;
+        if (!t.isCallExpression(parent)) return;
+        const calleeText = String(nodePath.parentPath.get('callee').toString());
+        if (/(query|execute|raw|sql)/i.test(calleeText)) {
+          issues.push({
+            type: 'secret-risk',
+            severity: 'high',
+            file: filePath,
+            line,
+            description: 'Template literal is passed to a query-like call; use parameterized queries to avoid injection risk.',
+            confidence: 0.74,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+    } as any);
+  } catch {
+    return issues;
+  }
+
+  return dedup(issues);
+}
+
+function dedup(issues: Issue[]): Issue[] {
+  const seen = new Set<string>();
+  return issues.filter(i => {
+    const key = `${i.type}:${i.line}:${i.description}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

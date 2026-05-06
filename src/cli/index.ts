@@ -134,12 +134,19 @@ ${chalk.cyan('Static Analysis')}
   ${chalk.yellow('dead-logic')}           if(true), if(false), unreachable code after return
   ${chalk.yellow('constant-condition')}   Ternaries and loops with constant boolean conditions
   ${chalk.yellow('side-effect')}          Global state mutation, window/global assignments, eval()
+  ${chalk.yellow('high-complexity')}      Branch-heavy functions and deep nesting
+  ${chalk.yellow('missing-error-handling')} Unhandled JSON/I/O/network/database failure paths
+  ${chalk.yellow('unguarded-input')}      Function parameters used without null/type guards
+  ${chalk.yellow('secret-risk')}          Hardcoded secrets and injection-prone query construction
+  ${chalk.yellow('dependency-risk')}      Circular dependencies and high import fan-in
+  ${chalk.yellow('duplicate-logic')}      Repeated source blocks across files
 
 ${chalk.cyan('Test Analysis')}
   ${chalk.yellow('fake-test')}            assert(true), expect(true).toBe(true)
   ${chalk.yellow('no-assertion')}         Test body with no assertion calls
   ${chalk.yellow('empty-test')}           Completely empty it()/test() blocks
   ${chalk.yellow('weak-assertion')}       expect() called with a literal value
+  ${chalk.yellow('missing-test-coverage')} Exported/multi-function source files without tests
 
 ${chalk.cyan('Scoring')}
   Trust Score: 0–100 (Low Risk ≥75 · Medium Risk ≥45 · High Risk <45)

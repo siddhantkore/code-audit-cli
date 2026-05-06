@@ -23,6 +23,7 @@ export function writeJSONReport(result: AuditResult, outputDir: string): string 
     timestamp:  result.timestamp,
     project:    result.projectPath,
     subScores:  result.subScores,
+    metrics:    result.metrics,
     summary:    result.summary,
     issues:     result.issues.map(i => ({
       type:        i.type,

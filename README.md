@@ -15,6 +15,7 @@ AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* 
 - Dead branches: `if (true)`, `if (false)`
 - Tests that trivially pass: `expect(true).toBe(true)`, empty test bodies
 - Hidden side effects: `window.x = ...`, `eval()` calls
+- Branch-heavy code, missing error handling, duplicated logic, and untested source surfaces
 
 `code-audit` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
 
@@ -123,6 +124,12 @@ Issues:
 | `dead-logic` | `if(true)`, `if(false)`, unreachable code after `return` |
 | `constant-condition` | Ternaries/loops with constant boolean conditions |
 | `side-effect` | Global state mutation, `window.*` writes, `eval()` |
+| `high-complexity` | Branch-heavy functions and deep nesting |
+| `missing-error-handling` | Unguarded JSON parsing, I/O, network, and database calls |
+| `unguarded-input` | Function parameters used with risky string/array methods without guards |
+| `secret-risk` | Hardcoded credentials and injection-prone query construction |
+| `dependency-risk` | Circular dependencies and high import fan-in |
+| `duplicate-logic` | Repeated source blocks across files |
 
 ### Test Analysis
 | Issue Type | Description |
@@ -131,6 +138,7 @@ Issues:
 | `no-assertion` | Test body with no assertion calls |
 | `empty-test` | Completely empty `it()`/`test()` blocks |
 | `weak-assertion` | `expect()` called with a literal value |
+| `missing-test-coverage` | Exported modules or multi-function files without nearby/importing tests |
 
 ---
 
@@ -194,6 +202,13 @@ console.log(result.recommendations); // string[]
     "testReliability": 46,
     "logicRobustness": 89,
     "sideEffectSafety": 85
+  },
+  "metrics": {
+    "totalLinesOfCode": 3628,
+    "filesWithIssues": 32,
+    "sourceFilesWithoutTests": 25,
+    "dependencyEdges": 67,
+    "duplicateBlocks": 8
   },
   "summary": {
     "totalFiles": 2,
