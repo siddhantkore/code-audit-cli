@@ -1,5 +1,5 @@
 - Getting Started
-  - [Overview](README.md)
+  - [Overview](../README.md)
   - [Installation](getting-started.md)
   - [CLI Reference](cli.md)
   - [Configuration](configuration.md)

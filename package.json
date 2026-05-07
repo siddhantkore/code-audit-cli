@@ -43,6 +43,7 @@
     "url": "https://github.com/siddhantkore/code-audit-cli/issues"
   },
   "homepage": "https://github.com/siddhantkore/code-audit-cli#readme",
+  "documentation": "https://siddhantkore.github.io/code-audit-cli",
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=8.0.0"

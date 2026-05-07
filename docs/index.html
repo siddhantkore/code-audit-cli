@@ -3,28 +3,1461 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>code-audit Docs</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css">
+  <title>code-audit-cli — Static Audit Tool for AI-Generated Code</title>
+  <meta name="description" content="Detect hardcoded data, hallucinations, weak tests, and fragile logic in AI-generated JavaScript and TypeScript. Get a Trust Score. Fix with confidence.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0c10;
+      --surface:   #0f1117;
+      --surface2:  #161b25;
+      --border:    #1e2535;
+      --border2:   #263044;
+      --text:      #e2e8f4;
+      --muted:     #6b7a99;
+      --dim:       #3d4f6e;
+      --accent:    #3b82f6;
+      --accent2:   #06b6d4;
+      --green:     #22c55e;
+      --red:       #ef4444;
+      --yellow:    #f59e0b;
+      --purple:    #a855f7;
+      --mono:      'IBM Plex Mono', monospace;
+      --sans:      'Outfit', sans-serif;
+      --nav-bg:    rgba(10,12,16,0.88);
+    }
+
+    html.light {
+      --bg:        #f4f6fb;
+      --surface:   #ffffff;
+      --surface2:  #eaecf4;
+      --border:    #d8dce9;
+      --border2:   #c8cedf;
+      --text:      #0d1117;
+      --muted:     #5a6880;
+      --dim:       #9ba8bf;
+      --nav-bg:    rgba(244,246,251,0.90);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    /* ── NAV ─────────────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      height: 58px;
+      gap: 0;
+    }
+
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--text);
+      margin-right: 32px;
+      flex-shrink: 0;
+    }
+
+    .nav-logo svg { color: var(--accent); }
+
+    .nav-tabs {
+      display: flex;
+      gap: 2px;
+      flex: 1;
+    }
+
+    .nav-tab {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: background 0.15s, color 0.15s;
+      cursor: pointer;
+    }
+
+    .nav-tab:hover, .nav-tab.active {
+      background: var(--surface2);
+      color: var(--text);
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-left: auto;
+    }
+
+    .badge-npm {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      padding: 3px 10px;
+      border-radius: 100px;
+    }
+
+    .btn-github {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .btn-github:hover { border-color: var(--accent); background: rgba(59,130,246,0.08); }
+
+    .theme-toggle {
+      width: 34px;
+      height: 34px;
+      border-radius: 7px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle:hover { border-color: var(--accent); color: var(--text); }
+
+    .theme-toggle .icon-sun  { display: none; }
+    .theme-toggle .icon-moon { display: block; }
+    html.light .theme-toggle .icon-sun  { display: block; }
+    html.light .theme-toggle .icon-moon { display: none; }
+
+    /* ── HERO ────────────────────────────────────── */
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 96px 24px 80px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent2);
+      background: rgba(6,182,212,0.08);
+      border: 1px solid rgba(6,182,212,0.2);
+      padding: 4px 12px;
+      border-radius: 100px;
+      margin-bottom: 22px;
+    }
+
+    .hero-title {
+      font-size: clamp(32px, 4vw, 50px);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .hero-title .word-ai {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: 17px;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 36px;
+      max-width: 480px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 22px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-primary:hover { background: #2563eb; transform: translateY(-1px); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 22px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      transition: border-color 0.15s;
+    }
+
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    /* ── HERO TERMINAL ───────────────────────────── */
+    .hero-terminal {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+    }
+
+    .terminal-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 12px 16px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #22c55e; }
+
+    .terminal-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 8px;
+    }
+
+    .terminal-body {
+      padding: 20px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.9;
+    }
+
+    .t-prompt { color: var(--accent2); }
+    .t-cmd { color: var(--text); }
+    .t-comment { color: var(--dim); }
+    .t-label { color: var(--muted); }
+    .t-val { color: var(--accent); }
+    .t-high { color: var(--red); }
+    .t-med  { color: var(--yellow); }
+    .t-low  { color: var(--accent2); }
+    .t-ok   { color: var(--green); }
+    .t-dim  { color: var(--dim); }
+    .t-bold { font-weight: 600; }
+    .t-score-bar {
+      display: inline-block;
+      height: 8px;
+      border-radius: 4px;
+    }
+
+    /* ── STATS STRIP ─────────────────────────────── */
+    .stats-strip {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .stats-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+    }
+
+    .stat {
+      padding: 0 32px;
+      border-right: 1px solid var(--border);
+    }
+
+    .stat:first-child { padding-left: 0; }
+    .stat:last-child { border-right: none; }
+
+    .stat-num {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+
+    .stat-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── SECTIONS ────────────────────────────────── */
+    section { padding: 88px 0; }
+    .section-inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    .section-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: clamp(24px, 3vw, 36px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 16px;
+    }
+
+    .section-sub {
+      font-size: 17px;
+      color: var(--muted);
+      max-width: 560px;
+      line-height: 1.7;
+      margin-bottom: 56px;
+    }
+
+    /* ── DETECTION GRID ──────────────────────────── */
+    .detect-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .detect-card {
+      background: var(--surface);
+      padding: 28px;
+      transition: background 0.2s;
+    }
+
+    .detect-card:hover { background: var(--surface2); }
+
+    .detect-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .detect-name {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .detect-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .detect-types {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 14px;
+    }
+
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      color: var(--muted);
+    }
+
+    /* ── HOW IT WORKS ────────────────────────────── */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      position: relative;
+    }
+
+    .how-grid::before {
+      content: '';
+      position: absolute;
+      top: 28px;
+      left: 12.5%;
+      right: 12.5%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border2) 20%, var(--border2) 80%, transparent);
+    }
+
+    .how-step {
+      padding: 0 20px;
+      text-align: center;
+    }
+
+    .how-num {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 18px;
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--accent);
+      position: relative;
+      z-index: 1;
+    }
+
+    .how-label {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .how-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── INSTALL ─────────────────────────────────── */
+    .install-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+    .install-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .code-block {
+      background: var(--bg);
+      border: 1px solid var(--border2);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .code-lang {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .copy-btn {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 3px 8px;
+      border-radius: 5px;
+      transition: background 0.1s, color 0.1s;
+    }
+
+    .copy-btn:hover { background: var(--border2); color: var(--text); }
+
+    .code-body {
+      padding: 18px 20px;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 2;
+    }
+
+    .code-line { display: flex; align-items: baseline; gap: 12px; }
+    .code-ps { color: var(--accent2); user-select: none; }
+    .code-c { color: var(--muted); font-style: italic; }
+    .code-flag { color: var(--yellow); }
+    .code-str { color: var(--green); }
+
+    /* ── OUTPUT FORMATS ──────────────────────────── */
+    .formats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .format-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      transition: border-color 0.2s;
+    }
+
+    .format-card:hover { border-color: var(--accent); }
+
+    .format-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .format-name {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .format-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.6;
+    }
+
+    .format-cmd {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--accent2);
+      background: var(--bg);
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* ── SCORE SECTION ───────────────────────────── */
+    .score-section { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .score-dial {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .dial-wrap {
+      position: relative;
+      width: 180px;
+      height: 180px;
+    }
+
+    .dial-num {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dial-val {
+      font-size: 46px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: var(--yellow);
+      line-height: 1;
+    }
+
+    .dial-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .sub-scores {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sub-score {
+      display: grid;
+      grid-template-columns: 180px 1fr 40px;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .sub-label { font-size: 13.5px; color: var(--muted); }
+
+    .sub-bar-track {
+      height: 6px;
+      background: var(--border2);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .sub-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s ease;
+    }
+
+    .sub-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      text-align: right;
+    }
+
+    /* ── INTEGRATIONS ────────────────────────────── */
+    .integrations-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 40px;
+    }
+
+    .integration-chip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    /* ── FAQ ─────────────────────────────────────── */
+    .faq-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+
+    .faq-item {
+      background: var(--surface);
+    }
+
+    .faq-q {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 500;
+      gap: 16px;
+      transition: background 0.15s;
+      user-select: none;
+    }
+
+    .faq-q:hover { background: var(--surface2); }
+
+    .faq-chevron {
+      flex-shrink: 0;
+      transition: transform 0.25s;
+      color: var(--muted);
+    }
+
+    .faq-item.open .faq-chevron { transform: rotate(180deg); }
+
+    .faq-a {
+      display: none;
+      padding: 0 24px 20px;
+      font-size: 14.5px;
+      color: var(--muted);
+      line-height: 1.7;
+      border-top: 1px solid var(--border);
+    }
+
+    .faq-item.open .faq-a { display: block; }
+
+    /* ── CTA BANNER ──────────────────────────────── */
+    .cta-banner {
+      background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(168,85,247,0.08));
+      border: 1px solid rgba(59,130,246,0.25);
+      border-radius: 16px;
+      padding: 56px;
+      text-align: center;
+    }
+
+    .cta-title {
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    .cta-sub { font-size: 16px; color: var(--muted); margin-bottom: 32px; }
+
+    /* ── FOOTER ──────────────────────────────────── */
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .footer-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .footer-brand {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 24px;
+    }
+
+    .footer-link {
+      font-size: 14px;
+      color: var(--muted);
+      transition: color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-link:hover { color: var(--text); }
+
+    /* ── RESPONSIVE ──────────────────────────────── */
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 40px; padding: 60px 24px 48px; }
+      .hero-terminal { order: -1; }
+      .stats-inner { grid-template-columns: repeat(2, 1fr); }
+      .stat { padding: 16px; border-right: none; border-bottom: 1px solid var(--border); }
+      .stat:nth-child(odd) { border-right: 1px solid var(--border); }
+      .detect-grid { grid-template-columns: 1fr 1fr; }
+      .how-grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+      .how-grid::before { display: none; }
+      .install-grid { grid-template-columns: 1fr; }
+      .formats-grid { grid-template-columns: 1fr; }
+      .score-grid { grid-template-columns: 1fr; }
+      .nav-tabs { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .detect-grid { grid-template-columns: 1fr; }
+      .hero-ctas { flex-direction: column; }
+      .btn-primary, .btn-secondary { justify-content: center; }
+      .footer-inner { flex-direction: column; text-align: center; }
+      .cta-banner { padding: 36px 24px; }
+    }
+
+    /* ── ANIMATIONS ──────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-up {
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .fade-up-1 { animation-delay: 0.05s; }
+    .fade-up-2 { animation-delay: 0.15s; }
+    .fade-up-3 { animation-delay: 0.25s; }
+    .fade-up-4 { animation-delay: 0.35s; }
+  </style>
 </head>
 <body>
-  <div id="app">Loading documentation...</div>
-  <script>
-    window.$docsify = {
-      name: 'code-audit',
-      repo: 'siddhantkore/code-audit',
-      loadSidebar: true,
-      subMaxLevel: 2,
-      auto2top: true,
-      homepage: 'README.md',
-      search: {
-        maxAge: 86400000,
-        paths: 'auto',
-        placeholder: 'Search docs',
-        noData: 'No results'
+
+<!-- ── NAV ───────────────────────────────────────────── -->
+<nav>
+  <div class="nav-inner">
+    <a class="nav-logo" href="#">
+      <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 2L3 7v8l8 5 8-5V7L11 2z"/>
+        <path d="M11 7v5m0 3v.01" stroke-width="2"/>
+      </svg>
+      code-audit-cli
+    </a>
+    <div class="nav-tabs">
+      <a class="nav-tab active" href="#features">Features</a>
+      <a class="nav-tab" href="#install">Install</a>
+      <a class="nav-tab" href="#usage">Usage</a>
+      <a class="nav-tab" href="#scoring">Scoring</a>
+      <a class="nav-tab" href="#faq">FAQ</a>
+      <a class="nav-tab" href="docs.html">Docs</a>
+    </div>
+    <div class="nav-actions">
+      <span class="badge-npm">v0.1.0-beta</span>
+      <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
+        <!-- Sun (shown in light mode) -->
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+        <!-- Moon (shown in dark mode) -->
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+        </svg>
+      </button>
+      <a href="https://github.com/siddhantkore/code-audit-cli" class="btn-github">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.09.682-.217.682-.482 0-.237-.009-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.532 1.032 1.532 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.268 2.75 1.026A9.564 9.564 0 0112 6.845c.85.004 1.705.114 2.504.336 1.909-1.294 2.748-1.026 2.748-1.026.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.934.359.31.678.919.678 1.852 0 1.337-.012 2.415-.012 2.744 0 .267.18.577.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/>
+        </svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</nav>
+
+<!-- ── HERO ──────────────────────────────────────────── -->
+<div class="hero">
+  <div>
+    <div class="hero-eyebrow fade-up fade-up-1">
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="6" r="6"/></svg>
+      Open Source · MIT License
+    </div>
+    <h1 class="hero-title fade-up fade-up-2">
+      Static Audit Tool for<br><span class="word-ai">AI-Generated</span><br>JavaScript & TypeScript
+    </h1>
+    <p class="hero-sub fade-up fade-up-3">
+      Detect hardcoded stubs, placeholder data, weak tests, dead branches, and fragile logic that AI tools leave behind. Get a structured Trust Score and actionable reports.
+    </p>
+    <div class="hero-ctas fade-up fade-up-4">
+      <a href="#install" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        Get Started
+      </a>
+      <a href="https://www.npmjs.com/package/code-audit-cli" class="btn-secondary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M0 0h24v24H0V0zm0 0h24v24H0V0zm0 0h24v24H0V0zm0 0h24v24H0V0zM1.5 1.5v21h21v-21h-21zm8.25 18.75H7.5V9.75H4.5V7.5h7.5v2.25H9.75v10.5zm3-2.25V4.5h6v13.5h-6zm2.25-2.25h1.5V6.75h-1.5v9z"/></svg>
+        NPM Package
+      </a>
+    </div>
+  </div>
+
+  <div class="hero-terminal fade-up fade-up-3">
+    <div class="terminal-bar">
+      <div class="dot dot-red"></div>
+      <div class="dot dot-yellow"></div>
+      <div class="dot dot-green"></div>
+      <span class="terminal-title">code-audit-cli scan ./src</span>
+    </div>
+    <div class="terminal-body">
+      <div><span class="t-prompt">$</span> <span class="t-cmd">npx code-audit-cli scan ./src</span></div>
+      <div>&nbsp;</div>
+      <div><span class="t-label">Scanning</span> <span class="t-val">24 files</span> <span class="t-dim">(18 source, 6 test)</span></div>
+      <div>&nbsp;</div>
+      <div><span class="t-high">■ HIGH</span>  <span class="t-dim">src/api/users.ts:14</span></div>
+      <div><span class="t-dim">  hardcoded-data → Function 'getUsers' always returns</span></div>
+      <div><span class="t-dim">  hardcoded array — likely a mock or stub.</span></div>
+      <div>&nbsp;</div>
+      <div><span class="t-med">■ MED</span>   <span class="t-dim">src/services/auth.ts:32</span></div>
+      <div><span class="t-dim">  dead-logic → Constant condition: if(true)</span></div>
+      <div>&nbsp;</div>
+      <div><span class="t-med">■ MED</span>   <span class="t-dim">tests/user.test.ts:9</span></div>
+      <div><span class="t-dim">  fake-test → expect(true).toBe(true)</span></div>
+      <div>&nbsp;</div>
+      <div style="border-top: 1px solid #1e2535; padding-top: 14px; margin-top: 4px;">
+        <div><span class="t-label">Trust Score  </span> <span class="t-high t-bold">62 / 100</span></div>
+        <div style="margin: 6px 0 2px;"><span style="display:inline-block;width:100%;height:6px;background:#1e2535;border-radius:3px;overflow:hidden;"><span style="display:block;width:62%;height:100%;background:linear-gradient(90deg,#ef4444,#f59e0b);border-radius:3px;"></span></span></div>
+        <div style="margin-top:10px; display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:12px;">
+          <span><span class="t-dim">Data Integrity    </span><span class="t-med">58</span></span>
+          <span><span class="t-dim">Test Reliability  </span><span class="t-high">44</span></span>
+          <span><span class="t-dim">Logic Robustness  </span><span class="t-med">70</span></span>
+          <span><span class="t-dim">Side-Effect Safety</span><span class="t-ok">91</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── STATS STRIP ────────────────────────────────────── -->
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div class="stat">
+      <div class="stat-num">20+</div>
+      <div class="stat-label">Issue types detected</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">0</div>
+      <div class="stat-label">External services required</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">4</div>
+      <div class="stat-label">Output formats (CLI, JSON, HTML, SARIF)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">100%</div>
+      <div class="stat-label">Offline — runs anywhere Node runs</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── WHAT WE DETECT ─────────────────────────────────── -->
+<section id="features">
+  <div class="section-inner">
+    <div class="section-tag">Detection Engine</div>
+    <h2 class="section-title">What AI code gets wrong.<br>What we catch.</h2>
+    <p class="section-sub">AI tools produce code that compiles and often runs — but hides specific, recurring quality failures. We pattern-match against all of them.</p>
+
+    <div class="detect-grid">
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(239,68,68,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+          </svg>
+        </div>
+        <div class="detect-name">Hardcoded & Mock Data</div>
+        <div class="detect-desc">Functions that always return the same literal array or object instead of real data. Exported variables initialized with fake records.</div>
+        <div class="detect-types">
+          <span class="pill">hardcoded-data</span>
+          <span class="pill">constant-output</span>
+        </div>
+      </div>
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(168,85,247,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a855f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01"/>
+            <circle cx="12" cy="12" r="10"/>
+          </svg>
+        </div>
+        <div class="detect-name">Placeholder / Synthetic Data</div>
+        <div class="detect-desc">Sequential fake values like user1/user2, test@example.com emails, placeholder URLs, and lorem-ipsum strings left over from generation.</div>
+        <div class="detect-types">
+          <span class="pill">hallucination-pattern</span>
+        </div>
+      </div>
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(245,158,11,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/><path d="M4.93 4.93l14.14 14.14"/>
+          </svg>
+        </div>
+        <div class="detect-name">Dead Logic</div>
+        <div class="detect-desc">Constant <code style="font-family:var(--mono);font-size:12px;color:var(--accent2);">if(true)</code> / <code style="font-family:var(--mono);font-size:12px;color:var(--accent2);">if(false)</code> branches, constant ternaries, short-circuit literals, unreachable code after return/throw.</div>
+        <div class="detect-types">
+          <span class="pill">dead-logic</span>
+          <span class="pill">constant-condition</span>
+        </div>
+      </div>
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(34,197,94,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+          </svg>
+        </div>
+        <div class="detect-name">Fake & Weak Tests</div>
+        <div class="detect-desc">Tests that trivially pass (<code style="font-family:var(--mono);font-size:12px;color:var(--accent2);">expect(true).toBe(true)</code>), empty test bodies, tests without any assertions, and copy-paste assertion errors.</div>
+        <div class="detect-types">
+          <span class="pill">fake-test</span>
+          <span class="pill">empty-test</span>
+          <span class="pill">no-assertion</span>
+          <span class="pill">weak-assertion</span>
+        </div>
+      </div>
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(239,68,68,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <div class="detect-name">Security & Secrets</div>
+        <div class="detect-desc">Hardcoded API keys, database passwords, AWS credentials, JWT secrets, and eval() calls that AI embeds directly in source.</div>
+        <div class="detect-types">
+          <span class="pill">secret-risk</span>
+          <span class="pill">side-effect</span>
+          <span class="pill">config-risk</span>
+        </div>
+      </div>
+
+      <div class="detect-card">
+        <div class="detect-icon" style="background:rgba(6,182,212,0.1);">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </div>
+        <div class="detect-name">Complexity & Robustness</div>
+        <div class="detect-desc">High cyclomatic complexity, deep nesting, functions with 5+ parameters, missing error handling on async calls, and unguarded input usage.</div>
+        <div class="detect-types">
+          <span class="pill">high-complexity</span>
+          <span class="pill">missing-error-handling</span>
+          <span class="pill">unguarded-input</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── HOW IT WORKS ───────────────────────────────────── -->
+<section style="background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="section-inner">
+    <div class="section-tag">Architecture</div>
+    <h2 class="section-title">How it works</h2>
+    <p class="section-sub">Pure static analysis. No internet connection, no API keys, no runtime execution. Just your code and your terminal.</p>
+
+    <div class="how-grid">
+      <div class="how-step">
+        <div class="how-num">01</div>
+        <div class="how-label">Parse</div>
+        <div class="how-desc">Every JS/TS file is parsed into a Babel AST with full TypeScript, JSX, and modern syntax support.</div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">02</div>
+        <div class="how-label">Analyze</div>
+        <div class="how-desc">8 specialized analyzers traverse each AST looking for patterns across 20+ issue categories.</div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">03</div>
+        <div class="how-label">Rank</div>
+        <div class="how-desc">Issues are scored by severity, confidence, and contextual rank. Low-signal findings are automatically downgraded.</div>
+      </div>
+      <div class="how-step">
+        <div class="how-num">04</div>
+        <div class="how-label">Report</div>
+        <div class="how-desc">Output your results as a color CLI summary, machine-readable JSON, a navigable HTML dashboard, or SARIF for CI/CD.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── INSTALL ────────────────────────────────────────── -->
+<section id="install">
+  <div class="section-inner">
+    <div class="section-tag">Installation</div>
+    <h2 class="section-title">Up in 30 seconds</h2>
+    <p class="section-sub">Install once globally, or run without installing via <code style="font-family:var(--mono);color:var(--accent2);">npx</code>. Requires Node.js 18+.</p>
+
+    <div class="install-grid">
+      <div>
+        <div style="margin-bottom:16px; font-size:14px; color:var(--muted); font-weight:500;">Global install (recommended)</div>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-lang">bash</span>
+            <button class="copy-btn" onclick="copyCode(this, 'npm install -g code-audit-cli')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              Copy
+            </button>
+          </div>
+          <div class="code-body">
+            <div class="code-line"><span class="code-ps">$</span><span>npm install -g code-audit-cli</span></div>
+          </div>
+        </div>
+
+        <div style="margin:20px 0 16px; font-size:14px; color:var(--muted); font-weight:500;">Or run without installing</div>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-lang">bash</span>
+            <button class="copy-btn" onclick="copyCode(this, 'npx code-audit-cli scan ./src')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              Copy
+            </button>
+          </div>
+          <div class="code-body">
+            <div class="code-line"><span class="code-ps">$</span><span>npx code-audit-cli scan ./src</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="usage">
+        <div style="margin-bottom:16px; font-size:14px; color:var(--muted); font-weight:500;">Common commands</div>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-lang">bash</span>
+          </div>
+          <div class="code-body">
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src</span></div>
+            <div class="code-c" style="padding-left:20px;"># Pretty CLI output with Trust Score</div>
+            <div>&nbsp;</div>
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--json</span></span></div>
+            <div class="code-c" style="padding-left:20px;"># Machine-readable report</div>
+            <div>&nbsp;</div>
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--html</span></span></div>
+            <div class="code-c" style="padding-left:20px;"># Full HTML dashboard</div>
+            <div>&nbsp;</div>
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--all</span></span></div>
+            <div class="code-c" style="padding-left:20px;"># CLI + JSON + HTML at once</div>
+            <div>&nbsp;</div>
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--ignore-rules</span> <span class="code-str">hallucination-pattern</span></span></div>
+            <div class="code-c" style="padding-left:20px;"># Suppress specific rule</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── OUTPUT FORMATS ─────────────────────────────────── -->
+<section style="background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="section-inner">
+    <div class="section-tag">Output</div>
+    <h2 class="section-title">Reports for every workflow</h2>
+    <p class="section-sub">From quick terminal checks to CI/CD pipelines and team dashboards.</p>
+
+    <div class="formats-grid">
+      <div class="format-card">
+        <div class="format-icon" style="background:rgba(6,182,212,0.1);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+        </div>
+        <div class="format-name">CLI Output</div>
+        <div class="format-desc">Color-coded issue list with severity badges, code snippets, ranked hotspots, and an ASCII Trust Score gauge.</div>
+        <div class="format-cmd">code-audit-cli scan ./src</div>
+      </div>
+
+      <div class="format-card">
+        <div class="format-icon" style="background:rgba(245,158,11,0.1);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+        </div>
+        <div class="format-name">JSON Report</div>
+        <div class="format-desc">Full structured output with fingerprinted issues, sub-scores, hotspots, issue groups, and recommendations. Pipe to any tool.</div>
+        <div class="format-cmd">--json --output-dir ./reports</div>
+      </div>
+
+      <div class="format-card">
+        <div class="format-icon" style="background:rgba(59,130,246,0.1);">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>
+          </svg>
+        </div>
+        <div class="format-name">HTML Dashboard</div>
+        <div class="format-desc">Standalone navigable HTML report with visual Trust Score, issue groups, file hotspots, and inline suppressions guide.</div>
+        <div class="format-cmd">--html --output-dir ./reports</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TRUST SCORE ────────────────────────────────────── -->
+<section class="score-section" id="scoring">
+  <div class="section-inner">
+    <div class="section-tag">Trust Score</div>
+    <div class="score-grid">
+      <div>
+        <h2 class="section-title">A number you can actually trust</h2>
+        <p style="color:var(--muted); font-size:16px; line-height:1.75; margin-bottom:24px;">
+          The Trust Score (0–100) is a weighted average of four independent sub-scores. Every point deduction is explained. No black boxes.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:10px; font-size:14px; color:var(--muted);">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:10px;height:10px;border-radius:2px;background:#3b82f6;flex-shrink:0;"></div>
+            <span><strong style="color:var(--text);">Data Integrity (30%)</strong> — Are values real, or hardcoded stubs?</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:10px;height:10px;border-radius:2px;background:#22c55e;flex-shrink:0;"></div>
+            <span><strong style="color:var(--text);">Test Reliability (30%)</strong> — Do tests actually protect against regressions?</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:10px;height:10px;border-radius:2px;background:#f59e0b;flex-shrink:0;"></div>
+            <span><strong style="color:var(--text);">Logic Robustness (25%)</strong> — Are branches real, complexity manageable?</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:10px;height:10px;border-radius:2px;background:#a855f7;flex-shrink:0;"></div>
+            <span><strong style="color:var(--text);">Side-Effect Safety (15%)</strong> — Is global state mutation contained?</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sub-scores">
+          <div class="sub-score">
+            <span class="sub-label">Data Integrity</span>
+            <div class="sub-bar-track"><div class="sub-bar-fill" style="width:73%; background:#3b82f6;"></div></div>
+            <span class="sub-val" style="color:#3b82f6;">73</span>
+          </div>
+          <div class="sub-score">
+            <span class="sub-label">Test Reliability</span>
+            <div class="sub-bar-track"><div class="sub-bar-fill" style="width:48%; background:#22c55e;"></div></div>
+            <span class="sub-val" style="color:#f59e0b;">48</span>
+          </div>
+          <div class="sub-score">
+            <span class="sub-label">Logic Robustness</span>
+            <div class="sub-bar-track"><div class="sub-bar-fill" style="width:81%; background:#f59e0b;"></div></div>
+            <span class="sub-val" style="color:#22c55e;">81</span>
+          </div>
+          <div class="sub-score">
+            <span class="sub-label">Side-Effect Safety</span>
+            <div class="sub-bar-track"><div class="sub-bar-fill" style="width:95%; background:#a855f7;"></div></div>
+            <span class="sub-val" style="color:#a855f7;">95</span>
+          </div>
+          <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:14px; color:var(--muted);">Overall Trust Score</span>
+            <div style="display:flex; align-items:baseline; gap:6px;">
+              <span style="font-size:36px; font-weight:700; letter-spacing:-0.04em; color:#f59e0b; font-family:var(--mono);">71</span>
+              <span style="color:var(--muted); font-size:14px;">/ 100</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── SUPPRESS / CONFIG ──────────────────────────────── -->
+<section>
+  <div class="section-inner">
+    <div class="section-tag">Configuration</div>
+    <h2 class="section-title">Tune the signal, drop the noise</h2>
+    <p class="section-sub">Inline suppressions, config files, and glob-based file ignores give you precise control over what gets flagged.</p>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+      <div>
+        <div style="margin-bottom:12px; font-size:14px; color:var(--muted); font-weight:500;">Inline suppression</div>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">typescript</span></div>
+          <div class="code-body" style="font-size:12.5px; line-height:1.9;">
+            <div><span style="color:#6b7a99;">// code-audit-ignore-next-line: hardcoded-data</span></div>
+            <div><span style="color:#e2e8f4;">const ALLOWED_MIMES = [</span><span style="color:#22c55e;">'image/png'</span><span style="color:#e2e8f4;">, </span><span style="color:#22c55e;">'image/jpeg'</span><span style="color:#e2e8f4;">];</span></div>
+            <div>&nbsp;</div>
+            <div><span style="color:#6b7a99;">// code-audit-ignore-file</span></div>
+            <div><span style="color:#6b7a99;">// (suppress all findings in this file)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="margin-bottom:12px; font-size:14px; color:var(--muted); font-weight:500;">.code-audit.json config</div>
+        <div class="code-block">
+          <div class="code-header"><span class="code-lang">json</span></div>
+          <div class="code-body" style="font-size:12.5px; line-height:1.9;">
+            <div><span style="color:#e2e8f4;">{</span></div>
+            <div>&nbsp; <span style="color:#06b6d4;">"ignoreRules"</span><span style="color:#e2e8f4;">: [</span><span style="color:#22c55e;">"hallucination-pattern"</span><span style="color:#e2e8f4;">],</span></div>
+            <div>&nbsp; <span style="color:#06b6d4;">"ignoreFiles"</span><span style="color:#e2e8f4;">: [</span><span style="color:#22c55e;">"**/fixtures/**"</span><span style="color:#e2e8f4;">],</span></div>
+            <div>&nbsp; <span style="color:#06b6d4;">"ignoreFingerprints"</span><span style="color:#e2e8f4;">: [</span><span style="color:#22c55e;">"abc123def456"</span><span style="color:#e2e8f4;">]</span></div>
+            <div><span style="color:#e2e8f4;">}</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FAQ ───────────────────────────────────────────── -->
+<section style="background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border);" id="faq">
+  <div class="section-inner">
+    <div class="section-tag">FAQ</div>
+    <h2 class="section-title" style="margin-bottom:40px;">Common questions</h2>
+
+    <div class="faq-list">
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>Does this send my code anywhere?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">No. code-audit-cli is 100% offline. It parses your code locally using Babel and never makes any network requests. There is nothing to authenticate, no telemetry, and no external service dependencies whatsoever.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>What languages are supported?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">JavaScript (.js, .mjs, .cjs), JSX (.jsx), TypeScript (.ts, .tsx) are fully supported. This covers all standard React, Next.js, Node.js, and Vite project structures. Python and Go support are on the roadmap.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>How is this different from ESLint?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">ESLint checks for style, formatting, and general correctness. code-audit-cli specifically targets the patterns that AI code generators produce: hardcoded mock data, placeholder strings, trivially-passing tests, dead scaffold branches, and function stubs that look functional but aren't. These patterns are rare in human code but very common in AI-generated code. ESLint won't catch them; we will.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>Can I use this in CI/CD?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">Yes. Use <code style="font-family:var(--mono);color:var(--accent2);">--json</code> for structured output to parse in CI scripts. A SARIF output flag is on the roadmap for GitHub Code Scanning integration. The tool exits with a non-zero code when high-severity issues are found, making it straightforward to gate PR merges.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>How do I suppress false positives?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">Add a <code style="font-family:var(--mono);color:var(--accent2);">// code-audit-ignore-next-line: rule-name</code> comment above any flagged line, or use a <code style="font-family:var(--mono);color:var(--accent2);">.code-audit.json</code> file to ignore specific rules, files, or issue fingerprints globally. Config files, test fixture directories, and seed scripts are common candidates for file-level ignores.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>What is a "fingerprint" and why does it matter?</span>
+          <svg class="faq-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="faq-a">Each issue gets a stable SHA-1-based fingerprint derived from its type, file, line, and description. This means you can suppress a specific occurrence of an issue (by fingerprint) without blanket-suppressing the whole rule. It also enables future baseline diffing to track whether issues are being resolved across runs.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA ────────────────────────────────────────────── -->
+<section>
+  <div class="section-inner">
+    <div class="cta-banner">
+      <h2 class="cta-title">Start auditing your AI-generated code today</h2>
+      <p class="cta-sub">Open source. No account required. Runs in your terminal in seconds.</p>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <a href="#install" class="btn-primary" style="font-size:16px; padding:13px 28px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Install now
+        </a>
+        <a href="https://github.com/siddhantkore/code-audit-cli" class="btn-secondary" style="font-size:16px; padding:13px 28px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.09.682-.217.682-.482 0-.237-.009-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.532 1.032 1.532 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.268 2.75 1.026A9.564 9.564 0 0112 6.845c.85.004 1.705.114 2.504.336 1.909-1.294 2.748-1.026 2.748-1.026.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.934.359.31.678.919.678 1.852 0 1.337-.012 2.415-.012 2.744 0 .267.18.577.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ─────────────────────────────────────────── -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span>code-audit-cli v0.1.0-beta · MIT License · © 2024 Siddhant Kore</span>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/siddhantkore/code-audit-cli" class="footer-link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.09.682-.217.682-.482 0-.237-.009-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.532 1.032 1.532 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.268 2.75 1.026A9.564 9.564 0 0112 6.845c.85.004 1.705.114 2.504.336 1.909-1.294 2.748-1.026 2.748-1.026.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.934.359.31.678.919.678 1.852 0 1.337-.012 2.415-.012 2.744 0 .267.18.577.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>
+        GitHub
+      </a>
+      <a href="https://www.npmjs.com/package/code-audit-cli" class="footer-link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474C23.214 24 24 23.214 24 22.237V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 5.183H13.82v7.43H10.2V10.52H5.13zm0 0"/></svg>
+        NPM
+      </a>
+      <a href="docs.html" class="footer-link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Docs
+      </a>
+      <a href="https://github.com/siddhantkore/code-audit-cli/issues" class="footer-link">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Issues
+      </a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // ── Theme toggle ──────────────────────────────────────────────
+  (function() {
+    if (localStorage.getItem('theme') === 'light') {
+      document.documentElement.classList.add('light');
+    }
+  })();
+
+  function toggleTheme() {
+    const isLight = document.documentElement.classList.toggle('light');
+    localStorage.setItem('theme', isLight ? 'light' : 'dark');
+  }
+
+  function toggleFaq(el) {
+    el.parentElement.classList.toggle('open');
+  }
+
+  function copyCode(btn, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.innerHTML;
+      btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied`;
+      btn.style.color = '#22c55e';
+      setTimeout(() => { btn.innerHTML = orig; btn.style.color = ''; }, 1800);
+    });
+  }
+
+  // Smooth nav tab behavior
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', e => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+
+  // Highlight active nav tab on scroll
+  const sections = document.querySelectorAll('section[id], div[id="install"]');
+  const navTabs = document.querySelectorAll('.nav-tab');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        navTabs.forEach(t => {
+          t.classList.toggle('active', t.getAttribute('href') === `#${id}`);
+        });
       }
-    };
-  </script>
-  <script src="https://cdn.jsdelivr.net/npm/docsify@4"></script>
-  <script src="https://cdn.jsdelivr.net/npm/docsify@4/lib/plugins/search.min.js"></script>
+    });
+  }, { threshold: 0.3 });
+
+  document.querySelectorAll('section[id]').forEach(s => observer.observe(s));
+</script>
 </body>
 </html>
