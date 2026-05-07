@@ -1,4 +1,3 @@
-import * as path from 'path';
 import { createHash } from 'crypto';
 import {
   FileAnalysis,
@@ -6,7 +5,6 @@ import {
   Issue,
   IssueGroup,
   IssueType,
-  Severity,
 } from '../types';
 import { AuditConfig } from './config';
 
@@ -306,12 +304,6 @@ function adjustIssue(issue: Issue, projectPath: string): Issue {
     confidenceReason,
     fingerprint: issue.fingerprint ?? stableHash(`${issue.type}:${rel}:${issue.line}:${issue.description}`),
   };
-}
-
-function severityWeight(severity: Severity): number {
-  if (severity === 'high') return 30;
-  if (severity === 'medium') return 15;
-  return 5;
 }
 
 function buildGroupId(issue: Issue, projectPath: string): string {

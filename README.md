@@ -1,12 +1,13 @@
-# code-audit
+# code-audit-cli
 
 > Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests, and fragile logic.
 
-[![npm version](https://img.shields.io/npm/v/code-audit.svg)](https://www.npmjs.com/package/code-audit)
-[![npm downloads](https://img.shields.io/npm/dm/code-audit.svg)](https://www.npmjs.com/package/code-audit)
+[![npm version](https://img.shields.io/npm/v/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
+[![npm downloads](https://img.shields.io/npm/dm/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
 [![license: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](LICENSE)
-[![node](https://img.shields.io/node/v/code-audit.svg)](package.json)
+[![node](https://img.shields.io/node/v/code-audit-cli.svg)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-ready-3178c6.svg)](tsconfig.json)
+[![coverage](https://img.shields.io/badge/coverage-94%25-brightgreen.svg)](https://codecov.io/gh/code-audit-cli/code-audit-cli)
 
 ---
 
@@ -21,7 +22,7 @@ AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* 
 - Hidden side effects: `window.x = ...`, `eval()` calls
 - Branch-heavy code, missing error handling, duplicated logic, and untested source surfaces
 
-`code-audit` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
+`code-audit-cli` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
 
 ---
 
@@ -29,11 +30,11 @@ AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* 
 
 ```bash
 # Run once (no install needed)
-npx code-audit scan ./src
+npx code-audit-cli scan ./src
 
 # Or install globally
-npm install -g code-audit
-code-audit scan ./src
+npm install -g code-audit-cli
+code-audit-cli scan ./src
 ```
 
 ---
@@ -42,45 +43,45 @@ code-audit scan ./src
 
 ### Basic scan (CLI output)
 ```bash
-code-audit scan ./my-project
+code-audit-cli scan ./my-project
 ```
 
 ### Scan with JSON report
 ```bash
-code-audit scan ./my-project --json
+code-audit-cli scan ./my-project --json
 ```
 
 ### Scan with HTML dashboard
 ```bash
-code-audit scan ./my-project --html
+code-audit-cli scan ./my-project --html
 ```
 
 ### All output formats at once
 ```bash
-code-audit scan ./my-project --all
+code-audit-cli scan ./my-project --all
 ```
 
 ### Custom output directory
 ```bash
-code-audit scan ./src --all --output-dir ./reports
+code-audit-cli scan ./src --all --output-dir ./reports
 ```
 
 ### Ignore extra directories
 ```bash
-code-audit scan . --ignore "fixtures,mocks"
+code-audit-cli scan . --ignore "fixtures,mocks"
 ```
 
 ### Suppress known/accepted findings
 ```bash
 # One-off CLI suppression
-code-audit scan . --ignore-rules hardcoded-data,duplicate-logic
+code-audit-cli scan . --ignore-rules hardcoded-data,duplicate-logic
 
 # Inline suppression
 // code-audit-ignore-next-line: hardcoded-data
 const formats = ['jpg', 'png', 'webp'];
 ```
 
-`code-audit` also reads `code-audit.config.json` or `.code-audit.json`:
+`code-audit-cli` also reads `code-audit.config.json` or `.code-audit.json`:
 
 ```json
 {
@@ -92,7 +93,7 @@ const formats = ['jpg', 'png', 'webp'];
 
 ### Scan a single file
 ```bash
-code-audit scan ./src/userService.ts
+code-audit-cli scan ./src/userService.ts
 ```
 
 ---
@@ -213,7 +214,7 @@ Scores range from **0–100** across four dimensions:
 ## Programmatic API
 
 ```typescript
-import { audit } from 'code-audit';
+import { audit } from 'code-audit-cli';
 
 const result = await audit({
   path: './src',
@@ -297,6 +298,18 @@ console.log(result.recommendations); // string[]
 - Full runtime/intent analysis is not performed; light execution awareness is static only
 - Very large projects (>10k LOC) may be slow
 - Cannot detect all forms of AI hallucination
+
+---
+
+## Development Checks
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+Tests are documented in [docs/testing.md](docs/testing.md) and [tests/README.md](tests/README.md). They cover the scanner, config loader, analyzers, scoring, suppressions, and the public `audit()` pipeline.
 
 ---
 

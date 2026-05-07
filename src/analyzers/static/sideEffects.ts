@@ -4,7 +4,6 @@ import { Issue } from '../../types';
 import { ParsedAST, getSnippet } from '../../engine/parser';
 
 const GLOBAL_OBJECTS = new Set(['window', 'global', 'globalThis', 'self']);
-const DANGEROUS_WRITE_TARGETS = new Set(['process', 'document', 'localStorage', 'sessionStorage']);
 
 function getMemberRoot(node: t.MemberExpression): string | null {
   let current: t.Expression = node;
@@ -15,7 +14,11 @@ function getMemberRoot(node: t.MemberExpression): string | null {
 }
 
 function memberExpressionToString(node: t.MemberExpression): string {
-  const obj = t.isIdentifier(node.object) ? node.object.name : '...';
+  const obj = t.isIdentifier(node.object)
+    ? node.object.name
+    : t.isMemberExpression(node.object)
+      ? memberExpressionToString(node.object)
+      : '...';
   const prop = t.isIdentifier(node.property)
     ? node.property.name
     : t.isStringLiteral(node.property)
@@ -106,20 +109,6 @@ export function analyzeSideEffects(
           });
         }
 
-        // new Function(...) is like eval
-        if (t.isIdentifier(callee) && callee.name === 'Function' &&
-            t.isNewExpression(nodePath.parent)) {
-          issues.push({
-            type: 'side-effect',
-            severity: 'high',
-            file: filePath,
-            line,
-            description: `new Function() detected — equivalent to eval(), avoid dynamic code execution.`,
-            confidence: 0.95,
-            snippet: getSnippet(source, line),
-          });
-        }
-
         // setTimeout/setInterval with string argument
         if (t.isIdentifier(callee) &&
             (callee.name === 'setTimeout' || callee.name === 'setInterval') &&
@@ -130,6 +119,22 @@ export function analyzeSideEffects(
             file: filePath,
             line,
             description: `${callee.name}() called with a string argument — equivalent to eval(). Use a function reference instead.`,
+            confidence: 0.95,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      NewExpression(nodePath) {
+        const node = nodePath.node;
+        const line = node.loc?.start.line ?? 0;
+        if (t.isIdentifier(node.callee) && node.callee.name === 'Function') {
+          issues.push({
+            type: 'side-effect',
+            severity: 'high',
+            file: filePath,
+            line,
+            description: `new Function() detected — equivalent to eval(), avoid dynamic code execution.`,
             confidence: 0.95,
             snippet: getSnippet(source, line),
           });

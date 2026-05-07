@@ -30,17 +30,16 @@ function isInsideTry(nodePath: any): boolean {
 function hasCatchInChain(nodePath: any): boolean {
   let current = nodePath.parentPath;
   while (current) {
+    if (current.isFunctionDeclaration() || current.isFunctionExpression() || current.isArrowFunctionExpression()) {
+      return false;
+    }
     if (current.isCallExpression()) {
       const callee = current.node.callee;
       if (t.isMemberExpression(callee) && t.isIdentifier(callee.property) && callee.property.name === 'catch') {
         return true;
       }
     }
-    if (current.isExpressionStatement() || current.isVariableDeclarator() || current.isAwaitExpression()) {
-      current = current.parentPath;
-      continue;
-    }
-    break;
+    current = current.parentPath;
   }
   return false;
 }

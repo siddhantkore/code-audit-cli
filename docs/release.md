@@ -6,8 +6,9 @@ Use this checklist before publishing a new package version.
 
 - Update version in `package.json`.
 - Ensure `package-lock.json` is consistent.
+- Run `npm run lint`.
+- Run `npm test`.
 - Run `npm run build`.
-- Run `npm test` if tests are available.
 - Review README, `CONTRIBUTING.md`, and `docs/` for user-facing changes.
 - Confirm `LICENSE` says ISC.
 - Confirm `package.json` includes `README.md`, `LICENSE`, `CONTRIBUTING.md`, and `docs` if docs should ship.

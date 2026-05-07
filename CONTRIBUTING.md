@@ -1,6 +1,6 @@
-# Contributing to code-audit
+# Contributing to code-audit-cli
 
-Thanks for taking the time to improve `code-audit`. This project is a fully offline CLI audit tool, so contributions should keep the package small, deterministic, and useful for reviewers.
+Thanks for taking the time to improve `code-audit-cli`. This project is a fully offline CLI audit tool, so contributions should keep the package small, deterministic, and useful for reviewers.
 
 ## Project Goals
 
@@ -34,14 +34,18 @@ npm run dev -- scan ./path-to-project
 Before opening a pull request, run:
 
 ```bash
+npm run lint
+npm test
 npm run build
 ```
 
-If tests are available in your branch, run:
+To inspect coverage locally, run:
 
 ```bash
-npm test
+npm run test:coverage
 ```
+
+The test suite is documented in `tests/README.md`. Each test file includes short method notes so new contributors can understand what behavior the test protects and why it exists.
 
 ## Adding or Changing Analyzers
 
@@ -55,6 +59,7 @@ When adding a rule:
 - Register the analyzer in `src/analyzers/index.ts`.
 - Add confidence, impact, recommendation, and grouping metadata in `src/engine/issueIntelligence.ts`.
 - Update scoring in `src/engine/scorer.ts` only if the new issue type affects trust scoring.
+- Add focused Jest tests for detection behavior and likely false-positive cases.
 - Update README documentation when the user-facing behavior changes.
 
 ## False Positives

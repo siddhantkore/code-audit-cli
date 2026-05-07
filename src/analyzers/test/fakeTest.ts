@@ -6,14 +6,8 @@ import { ParsedAST, getSnippet } from '../../engine/parser';
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 const TEST_FUNCTIONS = new Set(['it', 'test', 'specify']);
-const DESCRIBE_FUNCTIONS = new Set(['describe', 'context', 'suite']);
 const ASSERTION_CALLEE_ROOTS = new Set([
   'expect', 'assert', 'should', 'chai', 'sinon',
-]);
-
-const TRIVIAL_MATCHERS = new Set([
-  'toBeTruthy', 'toBeDefined', 'toBeInstanceOf', 'toBe',
-  'toEqual', 'toStrictEqual', 'not',
 ]);
 
 function isAssertionCall(node: t.CallExpression): boolean {
@@ -88,6 +82,20 @@ export function analyzeFakeTests(
             : '<unnamed>';
           const callback = node.arguments[1];
 
+          // Pending test (only a title, no callback)
+          if (!callback && node.arguments.length === 1 && t.isStringLiteral(node.arguments[0])) {
+            issues.push({
+              type: 'empty-test',
+              severity: 'medium',
+              file: filePath,
+              line,
+              description: `Pending test ${testName} — no implementation provided.`,
+              confidence: 0.95,
+              snippet: getSnippet(source, line),
+            });
+            return;
+          }
+
           if (!callback) return;
 
           // Empty arrow / function body
@@ -120,19 +128,6 @@ export function analyzeFakeTests(
                 snippet: getSnippet(source, line),
               });
             }
-          }
-
-          // Pending test (only a title, no callback)
-          if (node.arguments.length === 1 && t.isStringLiteral(node.arguments[0])) {
-            issues.push({
-              type: 'empty-test',
-              severity: 'medium',
-              file: filePath,
-              line,
-              description: `Pending test ${testName} — no implementation provided.`,
-              confidence: 0.95,
-              snippet: getSnippet(source, line),
-            });
           }
         }
 

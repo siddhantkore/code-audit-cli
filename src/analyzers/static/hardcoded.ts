@@ -100,7 +100,7 @@ export function analyzeHardcodedData(
           literalReturns: 0,
         });
       },
-      exit(nodePath: any) {
+      exit() {
         const info = fnStack.pop();
         if (!info || info.returns === 0) return;
         // Flag if ALL return statements return a literal AND function has > 1

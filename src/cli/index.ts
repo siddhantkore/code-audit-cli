@@ -66,7 +66,7 @@ program
     }
 
     // Resolve output formats
-    let outputFormats: string[] = [];
+    let outputFormats: string[];
     if (opts.all)  outputFormats = ['cli', 'json', 'html'];
     else if (opts.json) outputFormats = ['json'];
     else if (opts.html) outputFormats = ['html'];

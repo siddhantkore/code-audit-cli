@@ -17,6 +17,7 @@ This documentation is organized as a Docsify site. You can read the Markdown fil
 | Analyzer behavior | [Analyzers](analyzers.md) |
 | Internal architecture | [Architecture](architecture.md) |
 | Contributor workflow | [Development](development.md) |
+| Test strategy | [Testing](testing.md) |
 
 ## Core Principles
 

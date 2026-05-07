@@ -1,6 +1,6 @@
 {
-  "name": "code-audit",
-  "version": "1.0.0",
+  "name": "code-audit-cli",
+  "version": "0.1.0-beta.1",
   "description": "Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests & fragile logic",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -10,12 +10,15 @@
   "scripts": {
     "build": "tsc",
     "dev": "ts-node src/cli/index.ts",
-    "lint": "eslint src/**/*.ts",
-    "test": "jest",
-    "prepublishOnly": "npm run lint && npm run build",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "test": "jest --runInBand",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage --runInBand",
+    "prepublishOnly": "npm run lint && npm test && npm run build",
     "clean": "rm -rf dist"
   },
   "keywords": [
+    "code-audit-cli",
     "code-audit",
     "ai-code",
     "static-analysis",
@@ -34,12 +37,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/siddhantkore/code-audit.git"
+    "url": "git+https://github.com/siddhantkore/code-audit-cli.git"
   },
   "bugs": {
-    "url": "https://github.com/siddhantkore/code-audit/issues"
+    "url": "https://github.com/siddhantkore/code-audit-cli/issues"
   },
-  "homepage": "https://github.com/siddhantkore/code-audit#readme",
+  "homepage": "https://github.com/siddhantkore/code-audit-cli#readme",
   "engines": {
     "node": ">=18.0.0",
     "npm": ">=8.0.0"
@@ -55,8 +58,16 @@
     "commander": "^12.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/babel__traverse": "^7.20.0",
+    "@types/jest": "^30.0.0",
     "@types/node": "^20.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.59.2",
+    "@typescript-eslint/parser": "^8.59.2",
+    "eslint": "^10.3.0",
+    "jest": "^30.3.0",
+    "ts-jest": "^29.4.9",
+    "ts-node": "^10.9.2",
     "typescript": "^5.4.0"
   }
 }

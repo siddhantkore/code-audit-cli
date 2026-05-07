@@ -6,6 +6,7 @@ import { ParsedAST, getSnippet } from '../../engine/parser';
 function functionName(nodePath: any): string {
   const node = nodePath.node;
   if (t.isFunctionDeclaration(node) && node.id) return node.id.name;
+  if (t.isFunctionExpression(node) && node.id) return node.id.name;
   if ((t.isObjectMethod(node) || t.isClassMethod(node)) && t.isIdentifier(node.key)) return node.key.name;
   if (t.isVariableDeclarator(nodePath.parent) && t.isIdentifier(nodePath.parent.id)) return nodePath.parent.id.name;
   if (t.isObjectProperty(nodePath.parent) && t.isIdentifier(nodePath.parent.key)) return nodePath.parent.key.name;
@@ -28,6 +29,11 @@ function isPublicFunction(nodePath: any): boolean {
     if (current.isAssignmentExpression()) {
       const left = current.node.left;
       if (t.isMemberExpression(left) && t.isIdentifier(left.object) && left.object.name === 'module') return true;
+      if (t.isMemberExpression(left) && t.isMemberExpression(left.object) &&
+          t.isIdentifier(left.object.object) && left.object.object.name === 'module' &&
+          t.isIdentifier(left.object.property) && left.object.property.name === 'exports') {
+        return true;
+      }
     }
     current = current.parentPath;
   }

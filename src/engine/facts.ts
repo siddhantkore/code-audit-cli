@@ -21,6 +21,11 @@ function functionName(nodePath: any): string | null {
   if (t.isObjectProperty(nodePath.parent) && t.isIdentifier(nodePath.parent.key)) {
     return nodePath.parent.key.name;
   }
+  if (t.isAssignmentExpression(nodePath.parent) && t.isMemberExpression(nodePath.parent.left)) {
+    const left = nodePath.parent.left;
+    if (t.isIdentifier(left.property)) return left.property.name;
+    if (t.isStringLiteral(left.property)) return left.property.value;
+  }
 
   return null;
 }

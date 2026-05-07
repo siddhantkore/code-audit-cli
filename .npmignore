@@ -1,0 +1,15 @@
+tests
+coverage
+node_modules
+.github
+.vscode
+.idea
+*.log
+*.env
+.DS_Store
+Thumbs.db
+dist
+build
+out
+
+
