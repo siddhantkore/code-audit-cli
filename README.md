@@ -1,13 +1,20 @@
-# code-audit-cli
+<div align="center">
+  <h1>
+    code-audit-cli &nbsp;
+    <img src="./docs/logo.svg" width="32" height="32" style="vertical-align: middle;">
+  </h1>
+
+  [![npm version](https://img.shields.io/npm/v/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
+  [![npm downloads](https://img.shields.io/npm/dm/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
+  [![license: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](LICENSE)
+  [![node](https://img.shields.io/node/v/code-audit-cli.svg)](package.json)
+  [![TypeScript](https://img.shields.io/badge/TypeScript-ready-3178c6.svg)](tsconfig.json)
+  [![coverage](https://img.shields.io/badge/coverage-70+%25-brightgreen.svg)](https://codecov.io/gh/code-audit-cli/code-audit-cli)
+</div>
+
 
 > Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests, and fragile logic.
 
-[![npm version](https://img.shields.io/npm/v/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
-[![npm downloads](https://img.shields.io/npm/dm/code-audit-cli.svg)](https://www.npmjs.com/package/code-audit-cli)
-[![license: ISC](https://img.shields.io/badge/license-ISC-blue.svg)](LICENSE)
-[![node](https://img.shields.io/node/v/code-audit-cli.svg)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-ready-3178c6.svg)](tsconfig.json)
-[![coverage](https://img.shields.io/badge/coverage-94%25-brightgreen.svg)](https://codecov.io/gh/code-audit-cli/code-audit-cli)
 
 ---
 

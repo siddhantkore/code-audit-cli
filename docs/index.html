@@ -128,6 +128,11 @@
       border-radius: 100px;
     }
 
+    .version-text {
+      color: #22c55e;
+      font-weight: 500;
+    }
+
     .btn-github {
       display: flex;
       align-items: center;
@@ -856,7 +861,7 @@
       <a class="nav-tab" href="docs.html">Docs</a>
     </div>
     <div class="nav-actions">
-      <span class="badge-npm">v0.1.0-beta</span>
+      <span class="badge-npm" id="nav-version"></span>
       <button class="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark mode" aria-label="Toggle theme">
         <!-- Sun (shown in light mode) -->
         <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -882,7 +887,7 @@
   <div>
     <div class="hero-eyebrow fade-up fade-up-1">
       <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><circle cx="6" cy="6" r="6"/></svg>
-      Open Source · MIT License
+      Open Source · ISC License
     </div>
     <h1 class="hero-title fade-up fade-up-2">
       Static Audit Tool for<br><span class="word-ai">AI-Generated</span><br>JavaScript & TypeScript
@@ -1366,6 +1371,14 @@
 <section>
   <div class="section-inner">
     <div class="cta-banner">
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:16px 0;">
+        <img src="https://img.shields.io/npm/v/code-audit-cli.svg?style=flat&color=3b82f6" alt="npm version" height="20">
+        <img src="https://img.shields.io/npm/dt/code-audit-cli.svg?style=flat&color=06b6d4" alt="npm downloads" height="20">
+        <img src="https://img.shields.io/npm/l/code-audit-cli.svg?style=flat&color=22c55e" alt="license" height="20">
+        <img src="https://img.shields.io/node/v/code-audit-cli.svg?style=flat&color=f59e0b" alt="node version" height="20">
+        <img src="https://img.shields.io/badge/coverage-94%25-brightgreen.svg" alt="coverage" height="20">
+        <img src="https://img.shields.io/github/actions/workflow/status/siddhantkore/code-audit-cli/ci.svg?style=flat" alt="CI" height="20">
+      </div>
       <h2 class="cta-title">Start auditing your AI-generated code today</h2>
       <p class="cta-sub">Open source. No account required. Runs in your terminal in seconds.</p>
       <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
@@ -1386,7 +1399,7 @@
 <footer>
   <div class="footer-inner">
     <div class="footer-brand">
-      <span>code-audit-cli v0.1.0-beta · MIT License · © 2024 Siddhant Kore</span>
+      <span id="footer-version">code-audit-cli  ISC License · © 2026 Siddhant Kore</span>
     </div>
     <div class="footer-links">
       <a href="https://github.com/siddhantkore/code-audit-cli" class="footer-link">
@@ -1458,6 +1471,22 @@
   }, { threshold: 0.3 });
 
   document.querySelectorAll('section[id]').forEach(s => observer.observe(s));
+
+  fetch('https://registry.npmjs.org/code-audit-cli/latest')
+    .then(res => res.json())
+    .then(data => {
+      const version = 'v' + data.version;
+      const navVersion = document.getElementById('nav-version');
+      const footerVersion = document.getElementById('footer-version');
+      if (navVersion) {
+        navVersion.textContent = version;
+        navVersion.classList.add('version-text');
+      }
+      if (footerVersion) {
+        footerVersion.innerHTML = footerVersion.innerHTML.replace(/v\d+\.\d+\.\d+/, version).replace('code-audit-cli ', `code-audit-cli <span class="version-text">${version}</span> ·`);
+      }
+    })
+    .catch(() => {});
 </script>
 </body>
 </html>

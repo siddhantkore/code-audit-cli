@@ -15,5 +15,4 @@
 - Maintainers
   - [Development](development.md)
   - [Testing](testing.md)
-  - [Release Checklist](release.md)
   - [Troubleshooting](troubleshooting.md)
