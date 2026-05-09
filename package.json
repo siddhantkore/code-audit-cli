@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
-    "code-audit": "dist/cli/index.js"
+    "code-audit-cli": "dist/cli/index.js"
   },
   "scripts": {
     "build": "tsc",
