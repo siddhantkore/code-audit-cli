@@ -1,6 +1,6 @@
 {
   "name": "code-audit-cli",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Static audit tool for AI-generated code — detects hardcoded data, hallucinations, weak tests & fragile logic",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
