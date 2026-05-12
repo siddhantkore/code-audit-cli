@@ -122,11 +122,16 @@ Reports are written to `./audit-reports/` by default (`--output-dir` to change).
 
 Detailed documentation lives in [docs/](docs/README.md). It includes the CLI reference, configuration, suppressions, report model, scoring, analyzer behavior, architecture, development workflow, release checklist, and troubleshooting guide.
 
-The docs are organized as a Docsify site and can also be read directly as Markdown files.
+The docs are organized as a  site and can also be read directly as Markdown files.
 
 ```bash
 npx docsify-cli serve docs
 ```
+OR
+
+```bash
+npm run docs
+``` 
 
 ---
 

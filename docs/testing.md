@@ -1,6 +1,6 @@
 # Testing
 
-`code-audit` uses Jest with `ts-jest` for TypeScript tests. Tests are intentionally focused on stable behavior instead of large snapshots of CLI output.
+`code-audit-cli` uses Jest with `ts-jest` for TypeScript tests. Tests are intentionally focused on stable behavior instead of large snapshots of CLI output.
 
 ## Commands
 

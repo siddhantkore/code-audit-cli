@@ -1,6 +1,6 @@
 # Report Model
 
-`code-audit` reports are designed to help a reviewer decide what to inspect first. The tool detects issues, calibrates confidence, groups repeated findings, and explains score impact.
+`code-audit-cli` reports are designed to help a reviewer decide what to inspect first. The tool detects issues, calibrates confidence, groups repeated findings, and explains score impact.
 
 ## CLI Report Sections
 
@@ -49,4 +49,4 @@ Hotspots identify files that combine issue count, severity, and rank. A hotspot 
 
 ## HTML Report
 
-The HTML report is self-contained and intended for manual review. It includes the same scoring, grouping, hotspot, and issue detail concepts as the CLI output.
+The HTML report is self-contained and intended for manual review. It includes the same scoring, grouping, hotspot, and issue detail concepts as the CLI output. <a href="./sample-audit-report.html">See Example</a>.

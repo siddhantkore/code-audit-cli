@@ -1,6 +1,6 @@
 # Contributing to code-audit-cli
 
-Thanks for taking the time to improve `code-audit-cli`. This project is a fully offline CLI audit tool, so contributions should keep the package small, deterministic, and useful for reviewers.
+Thanks for taking the time to improve `code-audit-cli`. This project is a fully offline CLI audit tool, so contributions should keep the package small, deterministic, and useful for reviewers. [See Documentation](https://siddhantkore.github.io/code-audit-cli/) for clear guidance.
 
 ## Project Goals
 

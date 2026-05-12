@@ -1,6 +1,6 @@
 # Architecture
 
-`code-audit` is organized as a small TypeScript CLI with a static analysis pipeline.
+`code-audit-cli` is organized as a small TypeScript CLI with a static analysis pipeline.
 
 ## Data Flow
 

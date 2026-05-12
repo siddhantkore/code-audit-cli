@@ -8,14 +8,14 @@
 ## Run Without Installing
 
 ```bash
-npx code-audit scan ./my-project
+npx code-audit-cli scan ./my-project
 ```
 
 ## Install Globally
 
 ```bash
-npm install -g code-audit
-code-audit scan ./my-project
+npm install -g code-audit-cli
+code-audit-cli scan ./my-project
 ```
 
 ## Local Development Run
@@ -31,7 +31,7 @@ npm run dev -- scan ./path-to-project
 ## First Useful Scan
 
 ```bash
-code-audit scan ./my-project --all --output-dir ./audit-reports
+code-audit-cli scan ./my-project --all --output-dir ./audit-reports
 ```
 
 This produces:
@@ -48,4 +48,4 @@ This produces:
 | `1` | Medium risk |
 | `2` | High risk |
 
-Exit codes are based on the final trust score. This makes `code-audit` usable in CI, but teams should decide their own fail thresholds before blocking merges.
+Exit codes are based on the final trust score. This makes `code-audit-cli` usable in CI, but teams should decide their own fail thresholds before blocking merges.

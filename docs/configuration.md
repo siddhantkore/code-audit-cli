@@ -1,6 +1,6 @@
 # Configuration
 
-`code-audit` can run without configuration. A config file is useful when a project has accepted suppressions or generated files that should not affect review output.
+`code-audit-cli` can run without configuration. A config file is useful when a project has accepted suppressions or generated files that should not affect review output.
 
 ## File Names
 
@@ -12,7 +12,7 @@ The scanner auto-detects these files from the scanned project root:
 You can also pass an explicit file:
 
 ```bash
-code-audit scan . --config ./config/code-audit.json
+code-audit-cli scan . --config ./config/code-audit.json
 ```
 
 ## Example
@@ -40,7 +40,7 @@ code-audit scan . --config ./config/code-audit.json
 For one-off runs:
 
 ```bash
-code-audit scan . --ignore-rules hardcoded-data,duplicate-logic
+code-audit-cli scan . --ignore-rules hardcoded-data,duplicate-logic
 ```
 
 CLI suppressions are counted in the report summary under `Suppressed`.

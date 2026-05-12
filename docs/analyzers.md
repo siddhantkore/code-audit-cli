@@ -12,7 +12,7 @@ Analyzers produce raw issues from ASTs or project structure. They should be dete
 | `sideEffects.ts` | `side-effect` |
 | `complexity.ts` | `high-complexity`, `unguarded-input` |
 | `robustness.ts` | `missing-error-handling` |
-| `security.ts` | `secret-risk`, `config-risk`, `side-effect` |
+| `security.ts` | `secret-risk`, `config-risk` |
 | `executionAwareness.ts` | `unused-parameter`, `constant-output` |
 
 ## Test Analyzer

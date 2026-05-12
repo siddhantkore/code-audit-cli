@@ -5,13 +5,13 @@ JSON output is intended for automation, dashboards, CI summaries, and historical
 Generate JSON:
 
 ```bash
-code-audit scan . --json
+code-audit-cli scan . --json
 ```
 
 Generate all formats:
 
 ```bash
-code-audit scan . --all --output-dir ./audit-reports
+code-audit-cli scan . --all --output-dir ./audit-reports
 ```
 
 ## Top-Level Fields

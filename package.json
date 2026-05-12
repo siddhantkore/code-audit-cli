@@ -14,8 +14,11 @@
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",
-    "prepublishOnly": "npm run lint && npm test && npm run build",
-    "clean": "rm -rf dist"
+    "prepublishOnly": "npm run lint && npm test && npm run build && npm pack",
+    "preflight": "npm run lint && npm test && npm run build",
+    "docs": "npx docsify-cli serve docs",
+    "clean": "rm -rf dist",
+    "prepare": "husky"
   },
   "keywords": [
     "code-audit-cli",
@@ -66,6 +69,7 @@
     "@typescript-eslint/eslint-plugin": "^8.59.2",
     "@typescript-eslint/parser": "^8.59.2",
     "eslint": "^10.3.0",
+    "husky": "^9.1.7",
     "jest": "^30.3.0",
     "ts-jest": "^29.4.9",
     "ts-node": "^10.9.2",

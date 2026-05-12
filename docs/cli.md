@@ -3,20 +3,59 @@
 ## Command
 
 ```bash
-code-audit scan [path]
+code-audit-cli scan [path]
 ```
 
-If no path is provided, `code-audit` scans the current working directory.
+If no path is provided, `code-audit-cli` scans the current working directory.
 
 ## Common Examples
 
+### Basic scan (current directory)
+
+Scans the current working directory and displays results in the terminal.
+
 ```bash
-code-audit scan .
-code-audit scan ./src
-code-audit scan ./src/userService.ts
-code-audit scan ./my-project --json
-code-audit scan ./my-project --html
-code-audit scan ./my-project --all
+code-audit-cli scan .
+```
+
+### Scan specific directory
+
+Scans a specific folder (e.g., `./src`) and displays results in the terminal.
+
+```bash
+code-audit-cli scan ./src
+```
+
+### Scan single file
+
+Scans a single JavaScript or TypeScript file.
+
+```bash
+code-audit-cli scan ./src/userService.ts
+```
+
+### Scan with JSON report
+
+Scans the project and saves a machine-readable JSON report to `./audit-reports/`.
+
+```bash
+code-audit-cli scan ./my-project --json
+```
+
+### Scan with HTML dashboard
+
+Scans the project and saves an interactive HTML dashboard to `./audit-reports/`.
+
+```bash
+code-audit-cli scan ./my-project --html
+```
+
+### Scan with all output formats
+
+Scans the project and generates CLI, JSON, and HTML reports all at once.
+
+```bash
+code-audit-cli scan ./my-project --all
 ```
 
 ## Options
@@ -53,14 +92,22 @@ The scanner ignores common generated or dependency folders by default:
 
 Use `--ignore` to add project-specific folders.
 
+### Ignore extra directories
+
+Adds `fixtures`, `mocks`, and `generated` directories to the ignore list.
+
 ```bash
-code-audit scan . --ignore "fixtures,mocks,generated"
+code-audit-cli scan . --ignore "fixtures,mocks,generated"
 ```
 
 ## Report Selection
 
 `--json` and `--html` write files to `--output-dir`. `--all` writes both and also prints the full CLI report.
 
+### Custom output directory
+
+Writes JSON and HTML reports to the `./reports` directory instead of the default `./audit-reports/`.
+
 ```bash
-code-audit scan . --all --output-dir ./reports
+code-audit-cli scan . --all --output-dir ./reports
 ```

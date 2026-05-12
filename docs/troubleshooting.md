@@ -18,14 +18,14 @@ Also check whether the files live inside ignored directories such as `dist`, `bu
 Use `--json`, `--html`, or `--all`:
 
 ```bash
-code-audit scan . --all --output-dir ./audit-reports
+code-audit-cli scan . --all --output-dir ./audit-reports
 ```
 
 Make sure the output directory is writable.
 
 ## Exit Code Is Non-Zero
 
-`code-audit` exits with:
+`code-audit-cli` exits with:
 
 - `0` for low risk
 - `1` for medium risk
