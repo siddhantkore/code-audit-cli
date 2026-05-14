@@ -86,7 +86,9 @@ function printHotspot(hotspot: Hotspot, index: number): void {
   console.log(`     ${chalk.gray(hotspot.reasons.join(' · '))}`);
 }
 
-function selectIssueDetails(issues: Issue[]): Issue[] {
+function selectIssueDetails(issues: Issue[], top?: number): Issue[] {
+  if (top !== undefined) return issues.slice(0, Math.max(0, top));
+
   const selected: Issue[] = [];
   const byType = new Map<string, number>();
   const limits: Record<string, number> = {
@@ -109,7 +111,7 @@ function selectIssueDetails(issues: Issue[]): Issue[] {
 
 // ─── Public API ──────────────────────────────────────────────────────────────
 
-export function renderCLI(result: AuditResult): void {
+export function renderCLI(result: AuditResult, options: { top?: number } = {}): void {
   const { score, risk, subScores, summary, issues, recommendations } = result;
   const color = riskColor(score);
 
@@ -203,11 +205,12 @@ export function renderCLI(result: AuditResult): void {
   if (issues.length > 0) {
     console.log();
     console.log(divider('ISSUE DETAILS'));
-    const selectedIssues = selectIssueDetails(issues);
+    const selectedIssues = selectIssueDetails(issues, options.top);
     selectedIssues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
     if (issues.length > selectedIssues.length) {
       console.log();
-      console.log(chalk.gray(`  Showing ${selectedIssues.length} representative ranked issues. JSON/HTML reports include all ${issues.length}.`));
+      const reason = options.top !== undefined ? `top ${selectedIssues.length} ranked issues` : `${selectedIssues.length} representative ranked issues`;
+      console.log(chalk.gray(`  Showing ${reason}. JSON/HTML reports include all ${issues.length}.`));
     }
   }
 

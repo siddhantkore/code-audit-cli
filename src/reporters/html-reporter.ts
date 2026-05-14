@@ -67,6 +67,31 @@ function issueRow(issue: Issue, projectPath: string): string {
     </tr>`;
 }
 
+function buildFixPrompt(result: AuditResult): string {
+  const grouped = new Map<string, Issue[]>();
+  for (const issue of result.issues.filter(item => item.severity !== 'low')) {
+    const rel = issue.file.replace(result.projectPath, '').replace(/^[\\/]/, '');
+    const existing = grouped.get(rel) ?? [];
+    existing.push(issue);
+    grouped.set(rel, existing);
+  }
+
+  const lines = [
+    'Please fix these code-audit findings file by file. Preserve intended behavior and add or update tests for each behavior change.',
+  ];
+  for (const [file, issues] of grouped) {
+    lines.push('', `File: ${file}`);
+    issues.slice(0, 12).forEach((issue, index) => {
+      lines.push(
+        `${index + 1}. Line ${issue.line} - ${issue.type} [${issue.severity.toUpperCase()}]: ${issue.description}`,
+      );
+      if (issue.snippet) lines.push('```', issue.snippet, '```');
+      if (issue.recommendation) lines.push(`Expected fix: ${issue.recommendation}`);
+    });
+  }
+  return lines.join('\n');
+}
+
 function buildHTML(result: AuditResult): string {
   const { score, risk, subScores, summary, issues, recommendations } = result;
   const rc = riskClass(score);
@@ -107,12 +132,13 @@ function buildHTML(result: AuditResult): string {
     .join('');
 
   const hotspotItems = result.hotspots.slice(0, 8)
-    .map(h => `<li><strong>${escapeHTML(h.relativePath)}</strong> <span class="conf">rank ${h.rank} · ${h.issueCount} issues · ${h.highSeverity} high</span><br/><span>${escapeHTML(h.reasons.join(' · '))}</span></li>`)
+    .map(h => `<li><a href="${escapeHTML(h.relativePath)}"><strong>${escapeHTML(h.relativePath)}</strong></a> <span class="conf">rank ${h.rank} · ${h.issueCount} issues · ${h.highSeverity} high</span><br/><span>${escapeHTML(h.reasons.join(' · '))}</span></li>`)
     .join('');
 
   const scoreItems = result.scoreExplanation.deductions
     .map(d => `<li><strong>-${d.points} ${escapeHTML(d.score)}</strong> ${escapeHTML(d.reason)}</li>`)
     .join('');
+  const fixPrompt = buildFixPrompt(result);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -194,6 +220,9 @@ function buildHTML(result: AuditResult): string {
                   margin-top:.4rem; padding:.4rem .6rem; font-size:.72rem;
                   border-radius:.25rem; overflow-x:auto; color:#94a3b8;
                   max-height:60px; white-space:pre-wrap; }
+    textarea.fix-prompt { width:100%; min-height:260px; resize:vertical; background:#0f172a;
+                  color:#dbeafe; border:1px solid #334155; border-radius:.5rem;
+                  padding:1rem; font-family:monospace; font-size:.78rem; line-height:1.45; }
 
     /* Recommendations */
     ul.recs { list-style:none; display:flex; flex-direction:column; gap:.6rem; }
@@ -271,6 +300,11 @@ function buildHTML(result: AuditResult): string {
   <section>
     <h2>Score Breakdown</h2>
     ${scoreItems ? `<ul class="recs">${scoreItems}</ul>` : '<div class="empty-state">No score deductions</div>'}
+  </section>
+
+  <section>
+    <h2>Fix Prompt</h2>
+    <textarea class="fix-prompt" readonly>${escapeHTML(fixPrompt)}</textarea>
   </section>
 
   <section>

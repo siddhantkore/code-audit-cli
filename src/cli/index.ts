@@ -8,6 +8,7 @@ import { audit } from '../index';
 import { renderCLI } from '../reporters/cli-reporter';
 import { writeJSONReport } from '../reporters/json-reporter';
 import { writeHTMLReport } from '../reporters/html-reporter';
+import { writeSARIFReport } from '../reporters/sarif-reporter';
 
 const program = new Command();
 
@@ -27,12 +28,12 @@ program
   .description('Scan a directory or file and generate a trust report')
   .option(
     '-o, --output <formats>',
-    'Output formats: cli, json, html, all  (comma-separated)',
+    'Output formats: cli, json, html, sarif, all  (comma-separated)',
     'cli',
   )
   .option(
     '-d, --output-dir <dir>',
-    'Directory to write json/html reports into',
+    'Directory to write json/html/sarif reports into',
     './audit-reports',
   )
   .option(
@@ -48,6 +49,11 @@ program
   .option(
     '--config <file>',
     'Path to code-audit.config.json',
+    '',
+  )
+  .option(
+    '--top <count>',
+    'Show only the top N ranked issues in CLI issue details',
     '',
   )
   .option('--no-color', 'Disable color output')
@@ -67,7 +73,7 @@ program
 
     // Resolve output formats
     let outputFormats: string[];
-    if (opts.all)  outputFormats = ['cli', 'json', 'html'];
+    if (opts.all)  outputFormats = ['cli', 'json', 'html', 'sarif'];
     else if (opts.json) outputFormats = ['json'];
     else if (opts.html) outputFormats = ['html'];
     else {
@@ -80,14 +86,15 @@ program
     // Always include CLI unless explicitly suppressed
     if (!outputFormats.includes('cli') &&
         !outputFormats.includes('json') &&
-        !outputFormats.includes('html')) {
+        !outputFormats.includes('html') &&
+        !outputFormats.includes('sarif')) {
       outputFormats = ['cli'];
     }
 
-    // If only json/html requested, also show a short summary in CLI
+    // If only machine-readable formats are requested, skip the full CLI report
     const showCLI = outputFormats.includes('cli') ||
                     outputFormats.includes('all') ||
-                    (!outputFormats.includes('json') && !outputFormats.includes('html'));
+                    (!outputFormats.includes('json') && !outputFormats.includes('html') && !outputFormats.includes('sarif'));
 
     const ignoreList = opts.ignore
       ? (opts.ignore as string).split(',').map((s: string) => s.trim()).filter(Boolean)
@@ -95,6 +102,13 @@ program
     const ignoreRules = opts.ignoreRules
       ? (opts.ignoreRules as string).split(',').map((s: string) => s.trim()).filter(Boolean)
       : [];
+    const top = opts.top === ''
+      ? undefined
+      : Number.parseInt(opts.top as string, 10);
+    if (top !== undefined && (!Number.isInteger(top) || top < 0)) {
+      console.error(chalk.red(`\n  ✗ --top must be a non-negative integer\n`));
+      process.exit(1);
+    }
 
     console.log(chalk.gray(`\n  Scanning ${chalk.white(targetPath)} …`));
 
@@ -113,7 +127,7 @@ program
 
     // ── Output ─────────────────────────────────────────────────
     if (showCLI || outputFormats.includes('cli') || outputFormats.includes('all')) {
-      renderCLI(result);
+      renderCLI(result, { top });
     }
 
     const outputDir = path.resolve(opts.outputDir as string);
@@ -127,6 +141,11 @@ program
       const htmlPath = writeHTMLReport(result, outputDir);
       console.log(chalk.green(`  ✓ HTML report written to: `) + chalk.cyan(htmlPath));
       console.log(chalk.gray(`    Open in browser: `) + chalk.white(`file://${htmlPath}`));
+    }
+
+    if (outputFormats.includes('sarif') || outputFormats.includes('all')) {
+      const sarifPath = writeSARIFReport(result, outputDir);
+      console.log(chalk.green(`  ✓ SARIF report written to: `) + chalk.cyan(sarifPath));
     }
 
     console.log();
