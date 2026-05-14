@@ -16,6 +16,12 @@ const FAKE_EMAIL = /^(test|user\d*|admin|foo|bar|example|dummy|mock|sample|norep
 
 /** Placeholder URLs */
 const FAKE_URL = /^https?:\/\/(localhost|example\.com|test\.com|foo\.bar|dummy\.com|placeholder\.com)/i;
+const TEST_FILE_PATTERN = /\.(test|spec)\.[cm]?[jt]sx?$|__tests__[\\/]/;
+const COMMON_TEST_EMAIL = /^(test|user\d*)@example\.com$/i;
+
+function isTestFile(filePath: string): boolean {
+  return TEST_FILE_PATTERN.test(filePath);
+}
 
 /** Repeated sequential patterns like [1,2,3,4,5] */
 function isSequentialArray(node: t.ArrayExpression): boolean {
@@ -58,6 +64,7 @@ export function analyzeHallucinationPatterns(
   source: string,
 ): Issue[] {
   const issues: Issue[] = [];
+  const testFile = isTestFile(filePath);
 
   try {
     traverse(ast, {
@@ -77,13 +84,14 @@ export function analyzeHallucinationPatterns(
         }
 
         if (FAKE_EMAIL.test(val)) {
+          if (testFile && COMMON_TEST_EMAIL.test(val)) return;
           issues.push({
             type: 'hallucination-pattern',
-            severity: 'medium',
+            severity: testFile ? 'low' : 'medium',
             file: filePath,
             line,
-            description: `Synthetic email address detected: "${val}". Use realistic test fixtures or a faker library.`,
-            confidence: 0.90,
+            description: `Synthetic email address detected: "${val}". Use realistic fixtures or a faker library when this data represents app behavior.`,
+            confidence: testFile ? 0.45 : 0.90,
             snippet: getSnippet(source, line),
           });
           return;
@@ -92,11 +100,11 @@ export function analyzeHallucinationPatterns(
         if (SEQUENTIAL_NAME.test(val)) {
           issues.push({
             type: 'hallucination-pattern',
-            severity: 'medium',
+            severity: testFile ? 'low' : 'medium',
             file: filePath,
             line,
             description: `Sequential placeholder value detected: "${val}". Looks like AI-generated fake data.`,
-            confidence: 0.80,
+            confidence: testFile ? 0.50 : 0.80,
             snippet: getSnippet(source, line),
           });
           return;
@@ -109,7 +117,7 @@ export function analyzeHallucinationPatterns(
             file: filePath,
             line,
             description: `Placeholder string value: "${val}". Replace with meaningful data.`,
-            confidence: 0.70,
+            confidence: testFile ? 0.40 : 0.70,
             snippet: getSnippet(source, line),
           });
         }
@@ -136,11 +144,11 @@ export function analyzeHallucinationPatterns(
           const els = node.elements.filter(Boolean) as t.NumericLiteral[];
           issues.push({
             type: 'hallucination-pattern',
-            severity: 'medium',
+            severity: testFile ? 'low' : 'medium',
             file: filePath,
             line,
             description: `Sequential integer array [${els.map(e => e.value).join(', ')}] detected. Looks like placeholder/mock data.`,
-            confidence: 0.85,
+            confidence: testFile ? 0.45 : 0.85,
             snippet: getSnippet(source, line),
           });
           return;
@@ -150,11 +158,11 @@ export function analyzeHallucinationPatterns(
         if (found) {
           issues.push({
             type: 'hallucination-pattern',
-            severity: 'high',
+            severity: testFile ? 'low' : 'high',
             file: filePath,
             line,
             description: `Array of ${node.elements.length} objects contains ${count} synthetic/placeholder field values — likely AI-generated mock dataset.`,
-            confidence: 0.88,
+            confidence: testFile ? 0.52 : 0.88,
             snippet: getSnippet(source, line),
           });
         }

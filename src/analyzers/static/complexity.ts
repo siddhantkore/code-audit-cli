@@ -6,6 +6,8 @@ import { ParsedAST, getSnippet } from '../../engine/parser';
 interface FunctionFrame {
   name: string;
   line: number;
+  endLine: number;
+  paramCount: number;
   complexity: number;
   maxDepth: number;
   currentDepth: number;
@@ -101,6 +103,8 @@ export function analyzeComplexity(
           stack.push({
             name: getFunctionName(nodePath),
             line: node.loc?.start.line ?? 0,
+            endLine: node.loc?.end.line ?? node.loc?.start.line ?? 0,
+            paramCount: node.params.length,
             complexity: 1,
             maxDepth: 0,
             currentDepth: 0,
@@ -119,6 +123,36 @@ export function analyzeComplexity(
               line: frame.line,
               description: `Function '${frame.name}' has high branch complexity (${frame.complexity}) and nesting depth ${frame.maxDepth}; split paths or add focused tests.`,
               confidence: severity === 'high' ? 0.90 : 0.78,
+              snippet: getSnippet(source, frame.line),
+            });
+          }
+
+          if (frame.endLine > frame.line) {
+            const nonBlankLines = source
+              .split('\n')
+              .slice(frame.line - 1, frame.endLine)
+              .filter(line => line.trim().length > 0).length;
+            if (nonBlankLines > 60) {
+              issues.push({
+                type: 'high-complexity',
+                severity: 'medium',
+                file: filePath,
+                line: frame.line,
+                description: `Function '${frame.name}' is ${nonBlankLines} non-blank lines long; split generated or multi-responsibility logic into smaller units.`,
+                confidence: 0.76,
+                snippet: getSnippet(source, frame.line),
+              });
+            }
+          }
+
+          if (frame.paramCount > 5 && frame.name !== 'anonymous') {
+            issues.push({
+              type: 'high-complexity',
+              severity: 'low',
+              file: filePath,
+              line: frame.line,
+              description: `Function '${frame.name}' accepts ${frame.paramCount} parameters; prefer an options object or smaller API surface.`,
+              confidence: 0.68,
               snippet: getSnippet(source, frame.line),
             });
           }

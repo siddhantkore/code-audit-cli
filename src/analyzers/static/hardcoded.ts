@@ -72,6 +72,7 @@ export function analyzeHardcodedData(
     line: number;
     returns: number;
     literalReturns: number;
+    dataLiteralReturnLines: Set<number>;
   }
   const fnStack: FnInfo[] = [];
 
@@ -93,18 +94,54 @@ export function analyzeHardcodedData(
                    t.isMemberExpression(nodePath.parent.left)) {
           name = 'method';
         }
-        fnStack.push({
+        const frame = {
           name,
           line: node.loc?.start.line ?? 0,
           returns: 0,
           literalReturns: 0,
-        });
+          dataLiteralReturnLines: new Set<number>(),
+        };
+        fnStack.push(frame);
+
+        if (t.isArrowFunctionExpression(node) && !t.isBlockStatement(node.body)) {
+          const body = node.body as t.Expression;
+          const line = body.loc?.start.line ?? node.loc?.start.line ?? 0;
+          frame.returns = 1;
+          if (isLiteralExpression(body)) frame.literalReturns = 1;
+          if (isDataLiteralExpression(body)) {
+            frame.literalReturns = 1;
+            frame.dataLiteralReturnLines.add(line);
+            if (t.isArrayExpression(body) && isMockArray(body)) {
+              issues.push({
+                type: 'hardcoded-data',
+                severity: 'high',
+                file: filePath,
+                line,
+                description: `Function returns a hardcoded array with ${body.elements.length} literal items — replace with real data source.`,
+                confidence: 0.90,
+                snippet: getSnippet(source, line),
+              });
+            }
+            if (t.isObjectExpression(body) && isMockObject(body)) {
+              issues.push({
+                type: 'hardcoded-data',
+                severity: 'medium',
+                file: filePath,
+                line,
+                description: `Function returns a fully hardcoded object — consider using a real model or factory.`,
+                confidence: 0.75,
+                snippet: getSnippet(source, line),
+              });
+            }
+          }
+        }
       },
       exit() {
         const info = fnStack.pop();
         if (!info || info.returns === 0) return;
         // Flag if ALL return statements return a literal AND function has > 1
-        if (info.literalReturns === info.returns && info.returns >= 1) {
+        const singleDirectDataReturn = info.returns === 1 && info.dataLiteralReturnLines.size === 1;
+        if (info.literalReturns === info.returns && info.returns >= 1 && !singleDirectDataReturn) {
           issues.push({
             type: 'hardcoded-data',
             severity: info.returns > 1 ? 'high' : 'medium',
@@ -129,8 +166,12 @@ export function analyzeHardcodedData(
       const arg = node.argument;
       if (!arg) return;
 
-      if (isDataLiteralExpression(arg)) {
+      if (isLiteralExpression(arg as t.Expression)) {
         top.literalReturns++;
+      }
+
+      if (isDataLiteralExpression(arg)) {
+        top.dataLiteralReturnLines.add(node.loc?.start.line ?? 0);
       }
 
       // Flag large hardcoded arrays directly regardless of function
@@ -197,7 +238,7 @@ export function analyzeHardcodedData(
 function dedup(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
   return issues.filter(i => {
-    const key = `${i.type}:${i.line}`;
+    const key = `${i.type}:${i.file}:${i.line}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

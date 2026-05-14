@@ -10,5 +10,6 @@ module.exports = {
     '!src/reporters/**',
     '!src/types/**',
   ],
+  coverageProvider: 'v8',
   coverageDirectory: 'coverage',
 };

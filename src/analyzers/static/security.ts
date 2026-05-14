@@ -5,6 +5,10 @@ import { ParsedAST, getSnippet } from '../../engine/parser';
 
 const SECRET_NAME = /(api[_-]?key|secret|token|password|passwd|private[_-]?key|client[_-]?secret|access[_-]?key)/i;
 const SECRET_VALUE = /^(sk-[A-Za-z0-9]{16,}|pk_[A-Za-z0-9]{16,}|[A-Za-z0-9_=-]{32,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+const AWS_ACCESS_KEY = /\bAKIA[0-9A-Z]{16}\b/;
+const PRIVATE_KEY_BLOCK = /-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/;
+const DB_URL_WITH_CREDENTIALS = /^(postgres|postgresql|mysql|mongodb|redis):\/\/[^:\s/]+:[^@\s/]+@/i;
+const LOCALHOST_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\b/i;
 
 function propertyName(node: t.ObjectProperty['key']): string | null {
   if (t.isIdentifier(node)) return node.name;
@@ -28,6 +32,21 @@ export function analyzeSecurity(
   source: string,
 ): Issue[] {
   const issues: Issue[] = [];
+  const isTestOrConfig = /\.(test|spec|config)\.[cm]?[jt]sx?$|__tests__[\\/]/.test(filePath) ||
+    /(^|[\\/])config[\\/]/i.test(filePath);
+
+  const checkSecretLiteral = (value: string, line: number, context: string) => {
+    if (!AWS_ACCESS_KEY.test(value) && !PRIVATE_KEY_BLOCK.test(value) && !DB_URL_WITH_CREDENTIALS.test(value)) return;
+    issues.push({
+      type: 'secret-risk',
+      severity: 'high',
+      file: filePath,
+      line,
+      description: `Credential-like literal detected in ${context}; move secrets to environment or secret storage.`,
+      confidence: 0.94,
+      snippet: getSnippet(source, line),
+    });
+  };
 
   try {
     traverse(ast, {
@@ -46,6 +65,7 @@ export function analyzeSecurity(
             snippet: getSnippet(source, line),
           });
         }
+        checkSecretLiteral(node.init.value, line, `variable '${node.id.name}'`);
       },
 
       ObjectProperty(nodePath: any) {
@@ -65,6 +85,7 @@ export function analyzeSecurity(
             snippet: getSnippet(source, line),
           });
         }
+        checkSecretLiteral(node.value.value, line, key ? `object property '${key}'` : 'object property');
 
         if (key === 'origin' && node.value.value === '*') {
           issues.push({
@@ -77,6 +98,25 @@ export function analyzeSecurity(
             snippet: getSnippet(source, line),
           });
         }
+
+        if (!isTestOrConfig && LOCALHOST_URL.test(node.value.value)) {
+          issues.push({
+            type: 'config-risk',
+            severity: 'low',
+            file: filePath,
+            line,
+            description: `Localhost URL '${node.value.value}' appears in production source; move environment-specific endpoints to config.`,
+            confidence: 0.64,
+            snippet: getSnippet(source, line),
+          });
+        }
+      },
+
+      StringLiteral(nodePath: any) {
+        if (t.isVariableDeclarator(nodePath.parent) || t.isObjectProperty(nodePath.parent)) return;
+        const node = nodePath.node as t.StringLiteral;
+        const line = node.loc?.start.line ?? 0;
+        checkSecretLiteral(node.value, line, 'string literal');
       },
 
       AssignmentExpression(nodePath: any) {

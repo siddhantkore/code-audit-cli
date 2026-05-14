@@ -79,7 +79,7 @@ export function parseSource(source: string, filePath: string): ParsedAST | null 
 }
 
 /** Extract a code snippet from source lines around a given line number */
-export function getSnippet(source: string, line: number, context = 0): string {
+export function getSnippet(source: string, line: number, context = 3): string {
   const lines = source.split('\n');
   const start = Math.max(0, line - 1 - context);
   const end = Math.min(lines.length, line + context);

@@ -40,6 +40,16 @@ function isPublicFunction(nodePath: any): boolean {
   return false;
 }
 
+function collectParamNames(param: t.Node): string[] {
+  if (t.isIdentifier(param)) return [param.name];
+  if (t.isRestElement(param)) return collectParamNames(param.argument);
+  if (t.isAssignmentPattern(param)) return collectParamNames(param.left);
+  if (t.isObjectPattern(param) || t.isArrayPattern(param)) {
+    return Object.keys(t.getBindingIdentifiers(param));
+  }
+  return [];
+}
+
 export function analyzeExecutionAwareness(
   ast: ParsedAST,
   filePath: string,
@@ -53,20 +63,23 @@ export function analyzeExecutionAwareness(
         const node = nodePath.node as t.Function;
         const name = functionName(nodePath);
         const line = node.loc?.start.line ?? 0;
-        const params = node.params.filter(t.isIdentifier) as t.Identifier[];
+        const params = node.params.flatMap(collectParamNames);
         if (params.length === 0) return;
 
+        const paramNames = new Set(params);
         const used = new Set<string>();
         nodePath.traverse({
+          'FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod'(innerPath: any) {
+            if (innerPath !== nodePath) innerPath.skip();
+          },
           Identifier(innerPath: any) {
-            if (innerPath.isBindingIdentifier()) return;
+            if (!paramNames.has(innerPath.node.name)) return;
+            if (!innerPath.isReferencedIdentifier()) return;
             used.add(innerPath.node.name);
           },
         });
 
-        const unused = params
-          .map(param => param.name)
-          .filter(param => !param.startsWith('_') && !used.has(param));
+        const unused = params.filter(param => !param.startsWith('_') && !used.has(param));
 
         if (unused.length > 0 && name !== 'anonymous') {
           issues.push({

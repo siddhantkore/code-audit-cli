@@ -4,6 +4,12 @@ import { Issue } from '../../types';
 import { ParsedAST, getSnippet } from '../../engine/parser';
 
 const GLOBAL_OBJECTS = new Set(['window', 'global', 'globalThis', 'self']);
+const ASYNC_CALLS = new Set([
+  'fetch', 'request', 'got', 'query', 'execute', 'findMany', 'findUnique',
+  'readFile', 'writeFile', 'save', 'load', 'send', 'publish',
+]);
+const CONSOLE_METHODS = new Set(['log', 'debug', 'warn']);
+const COMMENT_MARKER = /\b(TODO|FIXME|HACK)\b/i;
 
 function getMemberRoot(node: t.MemberExpression): string | null {
   let current: t.Expression = node;
@@ -27,14 +33,69 @@ function memberExpressionToString(node: t.MemberExpression): string {
   return `${obj}.${prop}`;
 }
 
+function calleeName(callee: t.CallExpression['callee']): string | null {
+  if (t.isIdentifier(callee)) return callee.name;
+  if (t.isMemberExpression(callee) && t.isIdentifier(callee.property)) return callee.property.name;
+  return null;
+}
+
+function isTestFile(filePath: string): boolean {
+  return /\.(test|spec)\.[cm]?[jt]sx?$|__tests__[\\/]/.test(filePath);
+}
+
+function isAwaitedReturnedOrChained(nodePath: any): boolean {
+  let current = nodePath.parentPath;
+  while (current) {
+    if (current.isAwaitExpression() || current.isReturnStatement() || current.isYieldExpression()) return true;
+    if (current.isMemberExpression()) {
+      const prop = current.node.property;
+      if (t.isIdentifier(prop) && (prop.name === 'then' || prop.name === 'catch' || prop.name === 'finally')) return true;
+    }
+    if (current.isExpressionStatement() || current.isVariableDeclarator() || current.isAssignmentExpression()) return false;
+    if (current.isFunctionDeclaration() || current.isFunctionExpression() || current.isArrowFunctionExpression()) return false;
+    current = current.parentPath;
+  }
+  return false;
+}
+
 export function analyzeSideEffects(
   ast: ParsedAST,
   filePath: string,
   source: string,
 ): Issue[] {
   const issues: Issue[] = [];
+  const testFile = isTestFile(filePath);
+  const asyncFunctions = new Set<string>();
 
   try {
+    traverse(ast, {
+      FunctionDeclaration(nodePath: any) {
+        const node = nodePath.node as t.FunctionDeclaration;
+        if (node.async && node.id) asyncFunctions.add(node.id.name);
+      },
+      VariableDeclarator(nodePath: any) {
+        const node = nodePath.node as t.VariableDeclarator;
+        if (!t.isIdentifier(node.id)) return;
+        if ((t.isArrowFunctionExpression(node.init) || t.isFunctionExpression(node.init)) && node.init.async) {
+          asyncFunctions.add(node.id.name);
+        }
+      },
+    } as any);
+
+    for (const comment of ast.comments ?? []) {
+      if (!COMMENT_MARKER.test(comment.value)) continue;
+      const line = comment.loc?.start.line ?? 0;
+      issues.push({
+        type: 'side-effect',
+        severity: 'low',
+        file: filePath,
+        line,
+        description: `Comment marker '${comment.value.trim()}' indicates unfinished or risky generated code that needs review.`,
+        confidence: 0.55,
+        snippet: getSnippet(source, line),
+      });
+    }
+
     traverse(ast, {
       AssignmentExpression(nodePath) {
         const node = nodePath.node;
@@ -109,6 +170,33 @@ export function analyzeSideEffects(
           });
         }
 
+        if (!testFile && t.isMemberExpression(callee) &&
+            t.isIdentifier(callee.object) && callee.object.name === 'console' &&
+            t.isIdentifier(callee.property) && CONSOLE_METHODS.has(callee.property.name)) {
+          issues.push({
+            type: 'side-effect',
+            severity: 'low',
+            file: filePath,
+            line,
+            description: `console.${callee.property.name}() call left in production source; route diagnostics through a logger or remove it.`,
+            confidence: 0.70,
+            snippet: getSnippet(source, line),
+          });
+        }
+
+        const name = calleeName(callee);
+        if (name && (asyncFunctions.has(name) || ASYNC_CALLS.has(name)) && !isAwaitedReturnedOrChained(nodePath)) {
+          issues.push({
+            type: 'side-effect',
+            severity: 'medium',
+            file: filePath,
+            line,
+            description: `Potential fire-and-forget async call '${name}()' is not awaited, returned, or chained.`,
+            confidence: 0.68,
+            snippet: getSnippet(source, line),
+          });
+        }
+
         // setTimeout/setInterval with string argument
         if (t.isIdentifier(callee) &&
             (callee.name === 'setTimeout' || callee.name === 'setInterval') &&
@@ -123,6 +211,19 @@ export function analyzeSideEffects(
             snippet: getSnippet(source, line),
           });
         }
+      },
+
+      DebuggerStatement(nodePath: any) {
+        const line = nodePath.node.loc?.start.line ?? 0;
+        issues.push({
+          type: 'side-effect',
+          severity: 'high',
+          file: filePath,
+          line,
+          description: 'debugger statement left in source; execution will pause when developer tools are attached.',
+          confidence: 0.98,
+          snippet: getSnippet(source, line),
+        });
       },
 
       NewExpression(nodePath) {
@@ -151,7 +252,7 @@ export function analyzeSideEffects(
 function dedup(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
   return issues.filter(i => {
-    const key = `${i.type}:${i.line}`;
+    const key = `${i.type}:${i.file}:${i.line}:${i.description}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

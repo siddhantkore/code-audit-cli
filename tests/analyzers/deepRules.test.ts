@@ -4,6 +4,7 @@ import { analyzeHallucinationPatterns } from '../../src/analyzers/static/halluci
 import { analyzeHardcodedData } from '../../src/analyzers/static/hardcoded';
 import { analyzeSecurity } from '../../src/analyzers/static/security';
 import { analyzeSideEffects } from '../../src/analyzers/static/sideEffects';
+import { analyzeExecutionAwareness } from '../../src/analyzers/static/executionAwareness';
 import { analyzeFakeTests } from '../../src/analyzers/test/fakeTest';
 import { parseSource } from '../../src/engine/parser';
 import { IssueType } from '../../src/types';
@@ -29,9 +30,18 @@ describe('deep static analyzer behavior', () => {
       it("empty", () => {});
       test("no assertions", () => { const value = runThing(); });
       test("literal expect", () => { expect(true); });
+      test("bare expect", () => { const result = runThing(); expect(result); });
       test("same literal", () => { expect(true).toBe(true); });
       test("assert true", () => { assert(true); });
       test("literal comparison", () => { assert(1 === 1); });
+      test("typeof only", () => { expect(typeof runThing()).toBe("string"); });
+      test("duplicate assertions", () => {
+        expect(user.name).toBe("Alice");
+        expect(user.name).toBe("Alice");
+      });
+      describe("empty suite", () => {
+        beforeEach(() => setup());
+      });
     `;
     const issues = analyzeFakeTests(parseOrThrow(source, 'sample.test.ts'), '/project/sample.test.ts', source);
     const descriptions = issues.map(issue => issue.description).join('\n');
@@ -45,9 +55,13 @@ describe('deep static analyzer behavior', () => {
     expect(descriptions).toContain('Pending test');
     expect(descriptions).toContain('Empty test body');
     expect(descriptions).toContain('has no assertions');
+    expect(descriptions).toContain('has no matcher');
     expect(descriptions).toContain('expect(true).toBe(true)');
     expect(descriptions).toContain('assert(true)');
     expect(descriptions).toContain('assert(literal === literal)');
+    expect(descriptions).toContain('only checks typeof');
+    expect(descriptions).toContain('Identical consecutive assertion');
+    expect(descriptions).toContain('contains no it()/test() cases');
   });
 
   /**
@@ -77,6 +91,36 @@ describe('deep static analyzer behavior', () => {
     expect(descriptions).toContain('Constant ternary');
     expect(descriptions).toContain('while(true) loop with no break/return');
     expect(descriptions).toContain('Unreachable code');
+  });
+
+  /**
+   * Method: cover switch and catch anti-patterns often emitted by generated control flow.
+   * This protects default-case, duplicate-case, log-only catch, and do/while(false) detection.
+   */
+  it('detects switch gaps, duplicate cases, log-only catch blocks, and do-while false blocks', () => {
+    const source = `
+      function route(kind) {
+        switch (kind) {
+          case "a": return 1;
+          case "a": return 2;
+        }
+        try {
+          risky();
+        } catch (err) {
+          console.error(err);
+        }
+        do {
+          work();
+        } while (false);
+      }
+    `;
+    const issues = analyzeDeadLogic(parseOrThrow(source, 'dead.ts'), '/project/dead.ts', source);
+    const descriptions = issues.map(issue => issue.description).join('\n');
+
+    expect(descriptions).toContain('switch statement has no default branch');
+    expect(descriptions).toContain("Duplicate switch case 'a'");
+    expect(descriptions).toContain('catch block only logs the error');
+    expect(descriptions).toContain('do/while(false)');
   });
 
   /**
@@ -110,6 +154,25 @@ describe('deep static analyzer behavior', () => {
   });
 
   /**
+   * Method: verify credential and environment endpoint signals beyond generic secret names.
+   * This protects AWS keys, database URLs with credentials, and localhost production config detection.
+   */
+  it('detects AWS keys, credential URLs, and localhost URLs in source', () => {
+    const source = `
+      const aws = "AKIAIOSFODNN7EXAMPLE";
+      const databaseUrl = "postgres://user:pass@db.example.com/app";
+      const endpoints = { api: "http://localhost:3000" };
+    `;
+    const issues = analyzeSecurity(parseOrThrow(source, 'service.ts'), '/project/service.ts', source);
+    const descriptions = issues.map(issue => issue.description).join('\n');
+
+    expect(issues.filter(issue => issue.type === 'secret-risk')).toHaveLength(2);
+    expect(descriptions).toContain("variable 'aws'");
+    expect(descriptions).toContain("variable 'databaseUrl'");
+    expect(descriptions).toContain('Localhost URL');
+  });
+
+  /**
    * Method: cover runtime side-effect patterns that affect app and test determinism.
    * The analyzer should flag global writes, process.env mutation, DOM mutation, eval-like calls, and string timers.
    */
@@ -132,6 +195,33 @@ describe('deep static analyzer behavior', () => {
     expect(descriptions).toContain('eval() call detected');
     expect(descriptions).toContain('new Function() detected');
     expect(descriptions).toContain('setTimeout() called with a string argument');
+  });
+
+  /**
+   * Method: verify async and diagnostic side-effect checks distinguish dropped work from handled work.
+   * This protects fire-and-forget async calls while allowing awaited, returned, and chained promises.
+   */
+  it('detects fire-and-forget async calls, console diagnostics, debugger, and TODO markers', () => {
+    const source = `
+      // TODO: wire this to real queue
+      async function publish() { return true; }
+      async function handler() {
+        publish();
+        await fetch("/ok");
+        return fetch("/returned");
+      }
+      fetch("/chained").then(r => r.json());
+      console.warn("debug");
+      debugger;
+    `;
+    const issues = analyzeSideEffects(parseOrThrow(source, 'worker.ts'), '/project/worker.ts', source);
+    const descriptions = issues.map(issue => issue.description).join('\n');
+
+    expect(descriptions).toContain('Comment marker');
+    expect(descriptions).toContain("fire-and-forget async call 'publish()'");
+    expect(descriptions).toContain('console.warn() call left in production source');
+    expect(descriptions).toContain('debugger statement');
+    expect(descriptions).not.toContain("fire-and-forget async call 'fetch()'");
   });
 
   /**
@@ -163,6 +253,22 @@ describe('deep static analyzer behavior', () => {
   });
 
   /**
+   * Method: ensure common fake data in tests is downgraded or suppressed, not reported like production mock data.
+   * This protects the primary hallucination false-positive fix.
+   */
+  it('suppresses common test emails and downgrades placeholder records in test files', () => {
+    const source = `
+      const email = "test@example.com";
+      const records = [{ name: "user1", email: "user1@example.com" }, { name: "user2", email: "user2@example.com" }];
+    `;
+    const issues = analyzeHallucinationPatterns(parseOrThrow(source, 'sample.test.ts'), '/project/sample.test.ts', source);
+
+    expect(issues.some(issue => issue.description.includes('test@example.com'))).toBe(false);
+    expect(issues.length).toBeGreaterThan(0);
+    expect(issues.every(issue => issue.severity === 'low')).toBe(true);
+  });
+
+  /**
    * Method: verify hardcoded data detection distinguishes domain records from tiny constants.
    * This protects literal return, object record, and assigned mock-array paths.
    */
@@ -185,6 +291,22 @@ describe('deep static analyzer behavior', () => {
     expect(descriptions).toContain('Function returns a hardcoded array');
     expect(descriptions).toContain('Function returns a fully hardcoded object');
     expect(issues.some(issue => issue.severity === 'high')).toBe(true);
+  });
+
+  /**
+   * Method: verify function-level hardcoded data does not double-report the same literal return.
+   * This protects issue lists from duplicate findings on the same root cause.
+   */
+  it('does not double-fire for a function that returns one hardcoded data literal', () => {
+    const source = `
+      function getUsers() {
+        return [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }];
+      }
+    `;
+    const issues = analyzeHardcodedData(parseOrThrow(source, 'data.ts'), '/project/data.ts', source);
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0].description).toContain('Function returns a hardcoded array');
   });
 
   /**
@@ -223,5 +345,47 @@ describe('deep static analyzer behavior', () => {
       }),
     ]));
     expect(issues.some(issue => issue.type === 'unguarded-input' && issue.description.includes("'classify'"))).toBe(false);
+  });
+
+  /**
+   * Method: cover function length and parameter-count complexity signals.
+   * This protects non-branch complexity findings that catch over-generated functions.
+   */
+  it('detects long functions and over-parameterized functions', () => {
+    const longBody = Array.from({ length: 61 }, (_, index) => `const value${index} = ${index};`).join('\n');
+    const source = `
+      function oversized(a, b, c, d, e, f) {
+        ${longBody}
+        return a + b + c + d + e + f;
+      }
+    `;
+    const issues = analyzeComplexity(parseOrThrow(source, 'complex.js'), '/project/complex.js', source);
+    const descriptions = issues.map(issue => issue.description).join('\n');
+
+    expect(descriptions).toContain('non-blank lines long');
+    expect(descriptions).toContain('accepts 6 parameters');
+  });
+
+  /**
+   * Method: verify destructured, defaulted, and rest parameters are checked for actual reads.
+   * This protects unused-input detection beyond plain identifier parameters.
+   */
+  it('detects unused destructured and rest parameters without counting nested function reads', () => {
+    const source = `
+      export function normalize({ used, unused }, rest = [], ...extra) {
+        function nested() {
+          return unused + extra.length;
+        }
+        return used + rest.length;
+      }
+    `;
+    const issues = analyzeExecutionAwareness(parseOrThrow(source, 'exec.ts'), '/project/exec.ts', source);
+    const unused = issues.find(issue => issue.type === 'unused-parameter');
+    const reportedParams = unused?.description
+      .split(': ')[1]
+      .replace('.', '')
+      .split(', ');
+
+    expect(reportedParams).toEqual(['unused', 'extra']);
   });
 });

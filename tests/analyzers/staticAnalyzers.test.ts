@@ -1,4 +1,4 @@
-import { parseSource } from '../../src/engine/parser';
+import { getSnippet, parseSource } from '../../src/engine/parser';
 import { analyzeExecutionAwareness } from '../../src/analyzers/static/executionAwareness';
 import { analyzeRobustness } from '../../src/analyzers/static/robustness';
 
@@ -9,6 +9,16 @@ function parseOrThrow(source: string, filePath: string) {
 }
 
 describe('static analyzers', () => {
+  /**
+   * Method: verify analyzer snippets include enough surrounding code for repair prompts.
+   * This protects the default context used by every analyzer call.
+   */
+  it('returns three lines of snippet context by default', () => {
+    const source = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n');
+
+    expect(getSnippet(source, 4)).toBe(['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n'));
+  });
+
   /**
    * Method: verify light execution awareness without executing project code.
    * The analyzer should catch unused public inputs and exported constant outputs.
@@ -134,7 +144,7 @@ describe('static analyzers', () => {
     expect(descriptions).toContain("fetch()' has no obvious try/catch");
     expect(descriptions).toContain("readFile()' has no obvious try/catch");
     expect(descriptions).toContain('Promise .then() chain has no visible .catch()');
-    expect(issues.filter(issue => issue.snippet?.includes('await fetch("/api");'))).toHaveLength(1);
+    expect(issues.filter(issue => issue.line === 3 && issue.snippet?.includes('await fetch("/api");'))).toHaveLength(1);
     expect(issues.some(issue => issue.snippet?.includes('catch(() => null)'))).toBe(false);
   });
 

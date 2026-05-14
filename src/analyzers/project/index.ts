@@ -44,6 +44,19 @@ function resolveRelativeImport(fromFile: string, specifier: string, sourceFiles:
   return candidates.find(candidate => sourceFiles.has(candidate)) ?? null;
 }
 
+function shouldValidateRelativeImport(specifier: string): boolean {
+  if (!specifier.startsWith('.')) return false;
+  const ext = path.extname(specifier);
+  return ext === '' || ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'].includes(ext);
+}
+
+function importLine(source: string, specifier: string): number {
+  const quoted = [`'${specifier}'`, `"${specifier}"`, `\`${specifier}\``];
+  const lines = source.split('\n');
+  const found = lines.findIndex(line => quoted.some(token => line.includes(token)));
+  return found >= 0 ? found + 1 : 1;
+}
+
 function analyzeTestGaps(files: ProjectAnalyzerFile[], issuesByFile: Map<string, Issue[]>): number {
   const tests = files.filter(f => f.analysis.isTest);
   const sources = files.filter(f => !f.analysis.isTest);
@@ -102,6 +115,21 @@ function analyzeDependencies(files: ProjectAnalyzerFile[], issuesByFile: Map<str
       .filter((resolved): resolved is string => Boolean(resolved));
     graph.set(file.analysis.file, resolvedImports);
     edges += resolvedImports.length;
+
+    for (const specifier of file.analysis.imports ?? []) {
+      if (!shouldValidateRelativeImport(specifier)) continue;
+      if (resolveRelativeImport(file.analysis.file, specifier, sourceFiles)) continue;
+      const line = importLine(file.source, specifier);
+      addIssue(issuesByFile, {
+        type: 'hallucination-pattern',
+        severity: 'high',
+        file: file.analysis.file,
+        line,
+        description: `Relative import '${specifier}' does not resolve to a scanned source file; verify the path or generated import.`,
+        confidence: 0.90,
+        snippet: file.source.split('\n').slice(Math.max(0, line - 2), line + 1).join('\n').trim(),
+      });
+    }
 
     if (!file.analysis.isTest && (file.analysis.imports?.length ?? 0) >= 16) {
       addIssue(issuesByFile, {

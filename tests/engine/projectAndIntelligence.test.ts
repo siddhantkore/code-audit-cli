@@ -129,6 +129,36 @@ describe('facts, project analysis, and issue intelligence', () => {
   });
 
   /**
+   * Method: verify cross-file import validation catches generated paths that do not exist.
+   * This protects the hallucination signal that requires project-level file knowledge.
+   */
+  it('flags unresolved relative imports while ignoring non-source asset imports', () => {
+    const files: ProjectAnalyzerFile[] = [
+      projectFile('src/service.ts', `
+        import { missing } from "./missing";
+        import styles from "./service.css";
+        export function service() { return missing; }
+      `, {
+        imports: ['./missing', './service.css'],
+        exports: ['service'],
+        functions: ['service'],
+      }),
+    ];
+
+    const result = runProjectAnalyzers(files);
+    const allIssues = Array.from(result.issuesByFile.values()).flat();
+
+    expect(allIssues).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'hallucination-pattern',
+        severity: 'high',
+        description: expect.stringContaining("Relative import './missing' does not resolve"),
+      }),
+    ]));
+    expect(allIssues.some(item => item.description.includes('service.css'))).toBe(false);
+  });
+
+  /**
    * Method: verify issue intelligence transforms raw findings into actionable report data.
    * This covers suppressions, false-positive downgrades, confidence calibration, grouping, and hotspots.
    */

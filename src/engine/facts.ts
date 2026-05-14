@@ -86,7 +86,11 @@ export function collectFileFacts(ast: ParsedAST): FileFacts {
         if (t.isMemberExpression(left.object) &&
             t.isIdentifier(left.object.object) && left.object.object.name === 'module' &&
             t.isIdentifier(left.object.property) && left.object.property.name === 'exports') {
-          exports.add(t.isIdentifier(left.property) ? left.property.name : 'module.exports');
+          exports.add(t.isIdentifier(left.property)
+            ? left.property.name
+            : t.isStringLiteral(left.property)
+              ? left.property.value
+              : 'module.exports');
         }
         if (t.isIdentifier(left.object) && left.object.name === 'module' &&
             t.isIdentifier(left.property) && left.property.name === 'exports') {
