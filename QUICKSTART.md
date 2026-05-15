@@ -165,3 +165,6 @@ npm run build
 ```
 
 More detailed documentation is in [docs/](docs/README.md).
+OR
+
+[documentation](https://siddhantkore.github.io/code-audit-cli/).

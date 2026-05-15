@@ -13,6 +13,9 @@ import { writeMarkdownReport } from '../reporters/markdown-reporter';
 import { writeFixPromptReport } from '../reporters/fix-prompt-reporter';
 import { computeExitCode, parseRisk } from './exitPolicy';
 
+const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf-8'));
+const version = packageJson.version;
+
 const program = new Command();
 
 program
@@ -22,7 +25,7 @@ program
     ' — Static audit tool for AI-generated code.\n' +
     '  Detects hardcoded data, hallucinations, weak tests, and fragile logic.',
   )
-  .version('1.0.0', '-v, --version');
+  .version(version, '-v, --version');
 
 // ─── scan command ─────────────────────────────────────────────────────────────
 

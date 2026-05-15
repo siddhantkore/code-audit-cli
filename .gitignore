@@ -38,3 +38,10 @@ Thumbs.db
 release/
 
 audit-reports/
+other/
+
+ANALYSIS.md
+IMPLEMENTATION_REPORT.md
+code-audit-cli-analysis-report.md
+code-audit-cli-fix-summary-report.md
+docs/sample-audit-report-v2.html

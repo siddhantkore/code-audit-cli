@@ -14,7 +14,7 @@
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",
-    "prepublishOnly": "npm run lint && npm test && npm run build && npm pack",
+    "prepublishOnly": "npm run lint && npm test && npm run build",
     "preflight": "npm run lint && npm test && npm run build",
     "docs": "npx docsify-cli serve docs",
     "clean": "rm -rf dist",

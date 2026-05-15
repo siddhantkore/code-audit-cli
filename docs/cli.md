@@ -112,6 +112,7 @@ code-audit-cli scan ./my-project --min-score 75
 | `--fix-prompt` | Shorthand for `--output fix-prompt` | false |
 | `--all` | Shorthand for all file reports plus summary CLI output | false |
 | `--no-color` | Disable color output | false |
+| `-v, --version` | Show version number | - |
 
 ## Ignored Directories
 
