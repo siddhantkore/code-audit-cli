@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import { renderCLI } from '../../src/reporters/cli-reporter';
 import { writeHTMLReport } from '../../src/reporters/html-reporter';
 import { buildSARIF } from '../../src/reporters/sarif-reporter';
+import { buildMarkdownReport, writeMarkdownReport } from '../../src/reporters/markdown-reporter';
+import { buildFixPrompt, writeFixPromptReport } from '../../src/reporters/fix-prompt-reporter';
 import { AuditResult, Issue } from '../../src/types';
 import { createTempProject } from '../helpers/tempProject';
 
@@ -139,9 +141,54 @@ describe('reporters', () => {
       const html = fs.readFileSync(filePath, 'utf-8');
 
       expect(html).toContain('Fix Prompt');
-      expect(html).toContain('Please fix these code-audit findings file by file');
+      expect(html).toContain('Code Audit Fix Prompt');
       expect(html).toContain('href="src/service.ts"');
       expect(html).toContain('await fetch(&quot;/api&quot;);');
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  /**
+   * Method: build and write markdown reports.
+   * This protects the standalone human-readable report format.
+   */
+  it('builds and writes markdown report content', () => {
+    const project = createTempProject('code-audit-markdown-');
+    try {
+      const markdown = buildMarkdownReport(result());
+      expect(markdown).toContain('# Code Audit Report');
+      expect(markdown).toContain('## Issue Types');
+      expect(markdown).toContain('missing-error-handling: 1');
+      expect(markdown).toContain('## Fix Prompt');
+
+      const filePath = writeMarkdownReport(result(), project.root);
+      const written = fs.readFileSync(filePath, 'utf-8');
+      expect(filePath).toMatch(/\.md$/);
+      expect(written).toContain('Unhandled fetch call');
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  /**
+   * Method: build and write a dedicated fix prompt.
+   * This protects the AI-ready markdown output independent from the HTML report.
+   */
+  it('builds and writes dedicated fix prompt', () => {
+    const project = createTempProject('code-audit-fix-prompt-');
+    try {
+      const prompt = buildFixPrompt(result());
+      expect(prompt).toContain('# Code Audit Fix Prompt');
+      expect(prompt).toContain('## src/service.ts');
+      expect(prompt).toContain('Line 3 - missing-error-handling');
+      expect(prompt).toContain('await fetch("/api");');
+      expect(prompt).toContain('Fire-and-forget async call');
+
+      const filePath = writeFixPromptReport(result(), project.root);
+      const written = fs.readFileSync(filePath, 'utf-8');
+      expect(filePath).toMatch(/\.fix-prompt\.md$/);
+      expect(written).toContain('Please fix these code-audit findings file by file');
     } finally {
       project.cleanup();
     }

@@ -9,6 +9,8 @@ import { renderCLI } from '../reporters/cli-reporter';
 import { writeJSONReport } from '../reporters/json-reporter';
 import { writeHTMLReport } from '../reporters/html-reporter';
 import { writeSARIFReport } from '../reporters/sarif-reporter';
+import { writeMarkdownReport } from '../reporters/markdown-reporter';
+import { writeFixPromptReport } from '../reporters/fix-prompt-reporter';
 
 const program = new Command();
 
@@ -28,12 +30,12 @@ program
   .description('Scan a directory or file and generate a trust report')
   .option(
     '-o, --output <formats>',
-    'Output formats: cli, json, html, sarif, all  (comma-separated)',
+    'Output formats: cli, json, html, sarif, markdown, fix-prompt, all  (comma-separated)',
     'cli',
   )
   .option(
     '-d, --output-dir <dir>',
-    'Directory to write json/html/sarif reports into',
+    'Directory to write json/html/sarif/markdown/fix-prompt reports into',
     './audit-reports',
   )
   .option(
@@ -59,6 +61,8 @@ program
   .option('--no-color', 'Disable color output')
   .option('--json', 'Shorthand for --output json')
   .option('--html', 'Shorthand for --output html')
+  .option('--markdown', 'Shorthand for --output markdown')
+  .option('--fix-prompt', 'Shorthand for --output fix-prompt')
   .option('--all', 'Shorthand for --output all')
   .action(async (scanPath: string | undefined, opts) => {
     const targetPath = scanPath
@@ -73,9 +77,11 @@ program
 
     // Resolve output formats
     let outputFormats: string[];
-    if (opts.all)  outputFormats = ['cli', 'json', 'html', 'sarif'];
+    if (opts.all)  outputFormats = ['cli', 'json', 'html', 'sarif', 'markdown', 'fix-prompt'];
     else if (opts.json) outputFormats = ['json'];
     else if (opts.html) outputFormats = ['html'];
+    else if (opts.markdown) outputFormats = ['markdown'];
+    else if (opts.fixPrompt) outputFormats = ['fix-prompt'];
     else {
       outputFormats = (opts.output as string)
         .split(',')
@@ -87,14 +93,17 @@ program
     if (!outputFormats.includes('cli') &&
         !outputFormats.includes('json') &&
         !outputFormats.includes('html') &&
-        !outputFormats.includes('sarif')) {
+        !outputFormats.includes('sarif') &&
+        !outputFormats.includes('markdown') &&
+        !outputFormats.includes('fix-prompt')) {
       outputFormats = ['cli'];
     }
 
     // If only machine-readable formats are requested, skip the full CLI report
     const showCLI = outputFormats.includes('cli') ||
                     outputFormats.includes('all') ||
-                    (!outputFormats.includes('json') && !outputFormats.includes('html') && !outputFormats.includes('sarif'));
+                    (!outputFormats.includes('json') && !outputFormats.includes('html') && !outputFormats.includes('sarif') &&
+                     !outputFormats.includes('markdown') && !outputFormats.includes('fix-prompt'));
 
     const ignoreList = opts.ignore
       ? (opts.ignore as string).split(',').map((s: string) => s.trim()).filter(Boolean)
@@ -146,6 +155,16 @@ program
     if (outputFormats.includes('sarif') || outputFormats.includes('all')) {
       const sarifPath = writeSARIFReport(result, outputDir);
       console.log(chalk.green(`  ✓ SARIF report written to: `) + chalk.cyan(sarifPath));
+    }
+
+    if (outputFormats.includes('markdown') || outputFormats.includes('all')) {
+      const markdownPath = writeMarkdownReport(result, outputDir);
+      console.log(chalk.green(`  ✓ Markdown report written to: `) + chalk.cyan(markdownPath));
+    }
+
+    if (outputFormats.includes('fix-prompt') || outputFormats.includes('all')) {
+      const fixPromptPath = writeFixPromptReport(result, outputDir);
+      console.log(chalk.green(`  ✓ Fix prompt written to: `) + chalk.cyan(fixPromptPath));
     }
 
     console.log();

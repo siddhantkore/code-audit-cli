@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AuditResult, Issue, Severity } from '../types';
+import { buildFixPrompt } from './fix-prompt-reporter';
 
 function escapeHTML(s: string): string {
   return s
@@ -65,31 +66,6 @@ function issueRow(issue: Issue, projectPath: string): string {
       </td>
       <td class="conf">${Math.round(issue.confidence * 100)}%<br/>${issue.rank ?? ''}</td>
     </tr>`;
-}
-
-function buildFixPrompt(result: AuditResult): string {
-  const grouped = new Map<string, Issue[]>();
-  for (const issue of result.issues.filter(item => item.severity !== 'low')) {
-    const rel = issue.file.replace(result.projectPath, '').replace(/^[\\/]/, '');
-    const existing = grouped.get(rel) ?? [];
-    existing.push(issue);
-    grouped.set(rel, existing);
-  }
-
-  const lines = [
-    'Please fix these code-audit findings file by file. Preserve intended behavior and add or update tests for each behavior change.',
-  ];
-  for (const [file, issues] of grouped) {
-    lines.push('', `File: ${file}`);
-    issues.slice(0, 12).forEach((issue, index) => {
-      lines.push(
-        `${index + 1}. Line ${issue.line} - ${issue.type} [${issue.severity.toUpperCase()}]: ${issue.description}`,
-      );
-      if (issue.snippet) lines.push('```', issue.snippet, '```');
-      if (issue.recommendation) lines.push(`Expected fix: ${issue.recommendation}`);
-    });
-  }
-  return lines.join('\n');
 }
 
 function buildHTML(result: AuditResult): string {
