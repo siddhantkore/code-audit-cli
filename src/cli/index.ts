@@ -11,6 +11,7 @@ import { writeHTMLReport } from '../reporters/html-reporter';
 import { writeSARIFReport } from '../reporters/sarif-reporter';
 import { writeMarkdownReport } from '../reporters/markdown-reporter';
 import { writeFixPromptReport } from '../reporters/fix-prompt-reporter';
+import { computeExitCode, parseRisk } from './exitPolicy';
 
 const program = new Command();
 
@@ -56,6 +57,22 @@ program
   .option(
     '--top <count>',
     'Show only the top N ranked issues in CLI issue details',
+    '',
+  )
+  .option('--verbose', 'Show full CLI details, groups, hotspots, and recommendations')
+  .option(
+    '--fail-on <risk>',
+    'CI gate: fail when risk is at or above low, medium, or high',
+    '',
+  )
+  .option(
+    '--max-issues <count>',
+    'CI gate: fail when total active issues are greater than count',
+    '',
+  )
+  .option(
+    '--min-score <score>',
+    'CI gate: fail when trust score is below score',
     '',
   )
   .option('--no-color', 'Disable color output')
@@ -119,6 +136,30 @@ program
       process.exit(1);
     }
 
+    const failOn = opts.failOn === ''
+      ? undefined
+      : parseRisk(opts.failOn as string);
+    if (opts.failOn !== '' && !failOn) {
+      console.error(chalk.red(`\n  ✗ --fail-on must be one of: low, medium, high\n`));
+      process.exit(1);
+    }
+
+    const maxIssues = opts.maxIssues === ''
+      ? undefined
+      : Number.parseInt(opts.maxIssues as string, 10);
+    if (maxIssues !== undefined && (!Number.isInteger(maxIssues) || maxIssues < 0)) {
+      console.error(chalk.red(`\n  ✗ --max-issues must be a non-negative integer\n`));
+      process.exit(1);
+    }
+
+    const minScore = opts.minScore === ''
+      ? undefined
+      : Number.parseInt(opts.minScore as string, 10);
+    if (minScore !== undefined && (!Number.isInteger(minScore) || minScore < 0 || minScore > 100)) {
+      console.error(chalk.red(`\n  ✗ --min-score must be an integer from 0 to 100\n`));
+      process.exit(1);
+    }
+
     console.log(chalk.gray(`\n  Scanning ${chalk.white(targetPath)} …`));
 
     let result;
@@ -136,7 +177,14 @@ program
 
     // ── Output ─────────────────────────────────────────────────
     if (showCLI || outputFormats.includes('cli') || outputFormats.includes('all')) {
-      renderCLI(result, { top });
+      renderCLI(result, {
+        top,
+        mode: opts.all || outputFormats.includes('all')
+          ? 'summary'
+          : opts.verbose
+            ? 'full'
+            : 'concise',
+      });
     }
 
     const outputDir = path.resolve(opts.outputDir as string);
@@ -169,10 +217,7 @@ program
 
     console.log();
 
-    // Exit code reflects risk level
-    if (result.risk === 'high')   process.exit(2);
-    if (result.risk === 'medium') process.exit(1);
-    process.exit(0);
+    process.exit(computeExitCode(result, { failOn: failOn ?? undefined, maxIssues, minScore }));
   });
 
 // ─── info command ─────────────────────────────────────────────────────────────

@@ -131,6 +131,47 @@ describe('reporters', () => {
   });
 
   /**
+   * Method: render concise CLI output by default.
+   * This protects terminal output from expanding into every detailed section.
+   */
+  it('renders concise CLI output with issue type summary by default', () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      renderCLI(result());
+      const output = log.mock.calls.map(call => call.join(' ')).join('\n');
+
+      expect(output).toContain('ISSUE TYPES');
+      expect(output).toContain('missing-error-handling');
+      expect(output).toContain('side-effect');
+      expect(output).toContain('ISSUE DETAILS');
+      expect(output).not.toContain('RECOMMENDATIONS');
+      expect(output).not.toContain('CRITICAL FIX FIRST');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  /**
+   * Method: render summary-only CLI output for report-generating modes.
+   * This protects --all from printing full recommendations and issue details.
+   */
+  it('renders summary CLI output without issue details', () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      renderCLI(result(), { mode: 'summary' });
+      const output = log.mock.calls.map(call => call.join(' ')).join('\n');
+
+      expect(output).toContain('TRUST SCORE');
+      expect(output).toContain('ISSUE TYPES');
+      expect(output).not.toContain('ISSUE DETAILS');
+      expect(output).not.toContain('RECOMMENDATIONS');
+      expect(output).toContain('generated report files');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  /**
    * Method: write HTML and inspect the generated content.
    * This protects zero-browser report generation, hotspot links, and the AI-fix prompt section.
    */

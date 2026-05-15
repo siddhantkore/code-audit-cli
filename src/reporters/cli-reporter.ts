@@ -1,6 +1,8 @@
 import chalk from 'chalk';
 import { AuditResult, Hotspot, Issue, IssueGroup, Severity } from '../types';
 
+type CLIMode = 'summary' | 'concise' | 'full';
+
 // ─── Colour helpers ──────────────────────────────────────────────────────────
 
 const severityColor = (s: Severity) => ({
@@ -86,8 +88,25 @@ function printHotspot(hotspot: Hotspot, index: number): void {
   console.log(`     ${chalk.gray(hotspot.reasons.join(' · '))}`);
 }
 
-function selectIssueDetails(issues: Issue[], top?: number): Issue[] {
+function printIssueTypeSummary(issues: Issue[]): void {
+  const counts = new Map<string, number>();
+  for (const issue of issues) {
+    counts.set(issue.type, (counts.get(issue.type) ?? 0) + 1);
+  }
+
+  const sorted = Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 12);
+
+  for (const [type, count] of sorted) {
+    console.log(`  ${chalk.white(type.padEnd(24))} ${chalk.bold(String(count).padStart(4))}`);
+  }
+}
+
+function selectIssueDetails(issues: Issue[], top?: number, mode: CLIMode = 'concise'): Issue[] {
   if (top !== undefined) return issues.slice(0, Math.max(0, top));
+  if (mode === 'summary') return [];
+  if (mode === 'concise') return issues.slice(0, 7);
 
   const selected: Issue[] = [];
   const byType = new Map<string, number>();
@@ -111,8 +130,9 @@ function selectIssueDetails(issues: Issue[], top?: number): Issue[] {
 
 // ─── Public API ──────────────────────────────────────────────────────────────
 
-export function renderCLI(result: AuditResult, options: { top?: number } = {}): void {
+export function renderCLI(result: AuditResult, options: { top?: number; mode?: CLIMode } = {}): void {
   const { score, risk, subScores, summary, issues, recommendations } = result;
+  const mode = options.mode ?? 'concise';
   const color = riskColor(score);
 
   console.log();
@@ -166,8 +186,15 @@ export function renderCLI(result: AuditResult, options: { top?: number } = {}): 
     console.log(chalk.green('  ✓ No issues detected.'));
   }
 
+  if (issues.length > 0) {
+    console.log();
+    console.log(divider('ISSUE TYPES'));
+    console.log();
+    printIssueTypeSummary(issues);
+  }
+
   // ── Impact-prioritized groups ────────────────────────────────
-  if (result.priorityGroups.length > 0) {
+  if (mode === 'full' && result.priorityGroups.length > 0) {
     console.log();
     console.log(divider('CRITICAL FIX FIRST'));
     result.priorityGroups.slice(0, 5).forEach((group, i) => printGroup(group, i, result.projectPath));
@@ -176,14 +203,14 @@ export function renderCLI(result: AuditResult, options: { top?: number } = {}): 
   const stabilityGroups = result.issueGroups
     .filter(group => !result.priorityGroups.slice(0, 5).some(priority => priority.id === group.id))
     .slice(0, 5);
-  if (stabilityGroups.length > 0) {
+  if (mode === 'full' && stabilityGroups.length > 0) {
     console.log();
     console.log(divider('STABILITY RISKS'));
     stabilityGroups.forEach((group, i) => printGroup(group, i, result.projectPath));
   }
 
   // ── Hotspots ─────────────────────────────────────────────────
-  if (result.hotspots.length > 0) {
+  if (mode === 'full' && result.hotspots.length > 0) {
     console.log();
     console.log(divider('HOTSPOTS'));
     console.log();
@@ -191,36 +218,43 @@ export function renderCLI(result: AuditResult, options: { top?: number } = {}): 
   }
 
   // ── Score explanation ────────────────────────────────────────
-  console.log();
-  console.log(divider('SCORE BREAKDOWN'));
-  console.log();
-  for (const deduction of result.scoreExplanation.deductions) {
-    console.log(`  ${chalk.yellow(`-${deduction.points}`)} ${chalk.white(deduction.score)}  ${chalk.gray(deduction.reason)}`);
-  }
-  if (result.scoreExplanation.deductions.length === 0) {
-    console.log(chalk.green('  No score deductions were applied.'));
-  }
-
-  // ── Issue list ────────────────────────────────────────────────
-  if (issues.length > 0) {
+  if (mode === 'full') {
     console.log();
-    console.log(divider('ISSUE DETAILS'));
-    const selectedIssues = selectIssueDetails(issues, options.top);
-    selectedIssues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
-    if (issues.length > selectedIssues.length) {
-      console.log();
-      const reason = options.top !== undefined ? `top ${selectedIssues.length} ranked issues` : `${selectedIssues.length} representative ranked issues`;
-      console.log(chalk.gray(`  Showing ${reason}. JSON/HTML reports include all ${issues.length}.`));
+    console.log(divider('SCORE BREAKDOWN'));
+    console.log();
+    for (const deduction of result.scoreExplanation.deductions) {
+      console.log(`  ${chalk.yellow(`-${deduction.points}`)} ${chalk.white(deduction.score)}  ${chalk.gray(deduction.reason)}`);
+    }
+    if (result.scoreExplanation.deductions.length === 0) {
+      console.log(chalk.green('  No score deductions were applied.'));
     }
   }
 
+  // ── Issue list ────────────────────────────────────────────────
+  const selectedIssues = selectIssueDetails(issues, options.top, mode);
+  if (selectedIssues.length > 0) {
+    console.log();
+    console.log(divider('ISSUE DETAILS'));
+    selectedIssues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
+    if (issues.length > selectedIssues.length) {
+      console.log();
+      const reason = options.top !== undefined ? `top ${selectedIssues.length} ranked issues` : `${selectedIssues.length} highest-ranked issues`;
+      console.log(chalk.gray(`  Showing ${reason}. JSON/HTML reports include all ${issues.length}.`));
+    }
+  } else if (mode === 'summary' && issues.length > 0) {
+    console.log();
+    console.log(chalk.gray(`  Details and recommendations are available in the generated report files.`));
+  }
+
   // ── Recommendations ───────────────────────────────────────────
-  console.log();
-  console.log(divider('RECOMMENDATIONS'));
-  console.log();
-  recommendations.forEach((rec, i) => {
-    console.log(`  ${chalk.cyan(`${i + 1}.`)} ${rec}`);
-  });
+  if (mode === 'full') {
+    console.log();
+    console.log(divider('RECOMMENDATIONS'));
+    console.log();
+    recommendations.forEach((rec, i) => {
+      console.log(`  ${chalk.cyan(`${i + 1}.`)} ${rec}`);
+    });
+  }
 
   console.log();
   console.log(divider('', '═'));
