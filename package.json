@@ -34,6 +34,7 @@
   "files": [
     "dist",
     "README.md",
+    "QUICKSTART.md",
     "LICENSE",
     "CONTRIBUTING.md",
     "docs"

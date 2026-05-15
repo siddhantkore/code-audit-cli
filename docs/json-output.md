@@ -14,6 +14,8 @@ Generate all formats:
 code-audit-cli scan . --all --output-dir ./audit-reports
 ```
 
+`--all` writes JSON, HTML, SARIF, Markdown, and fix-prompt reports. The terminal output remains summary-only.
+
 ## Top-Level Fields
 
 | Field | Description |
@@ -60,3 +62,11 @@ Prefer gating on:
 - Growth in `hotspots`
 
 Avoid gating only on raw issue count because grouping and suppression are more meaningful than total volume.
+
+CLI gates are available for simple CI policies:
+
+```bash
+code-audit-cli scan . --fail-on high
+code-audit-cli scan . --max-issues 20
+code-audit-cli scan . --min-score 75
+```
