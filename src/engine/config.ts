@@ -9,15 +9,12 @@ export interface AuditConfig {
   ignoreFingerprints?: string[];
 }
 
-const CONFIG_NAMES = [
-  'code-audit.config.json',
-  '.code-audit.json',
-];
+const CONFIG_NAMES = ['code-audit.config.json', '.code-audit.json'];
 
 export function loadAuditConfig(projectPath: string, configPath?: string): AuditConfig {
   const candidates = configPath
     ? [path.resolve(configPath)]
-    : CONFIG_NAMES.map(name => path.join(projectPath, name));
+    : CONFIG_NAMES.map((name) => path.join(projectPath, name));
 
   for (const candidate of candidates) {
     if (!fs.existsSync(candidate)) continue;
@@ -28,7 +25,9 @@ export function loadAuditConfig(projectPath: string, configPath?: string): Audit
         ignoreRules: Array.isArray(parsed.ignoreRules) ? parsed.ignoreRules : [],
         ignoreTypes: Array.isArray(parsed.ignoreTypes) ? parsed.ignoreTypes : [],
         ignoreFiles: Array.isArray(parsed.ignoreFiles) ? parsed.ignoreFiles : [],
-        ignoreFingerprints: Array.isArray(parsed.ignoreFingerprints) ? parsed.ignoreFingerprints : [],
+        ignoreFingerprints: Array.isArray(parsed.ignoreFingerprints)
+          ? parsed.ignoreFingerprints
+          : [],
       };
     } catch {
       return {};

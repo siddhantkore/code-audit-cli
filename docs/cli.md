@@ -84,6 +84,14 @@ code-audit-cli scan ./my-project --verbose
 code-audit-cli scan ./my-project --top 5
 ```
 
+### Report everything (no calibration)
+
+By default, findings that are expected for a file's role are calibrated away — `console.log` in a CLI entrypoint, sample data in `fixtures/`, complexity in generated code. The terminal reports how many were removed. `--strict` reports all of them.
+
+```bash
+code-audit-cli scan ./my-project --strict
+```
+
 ### CI gates
 
 ```bash
@@ -99,15 +107,17 @@ code-audit-cli scan ./my-project --min-score 75
 | `-o, --output <formats>` | Output formats: `cli`, `json`, `html`, `sarif`, `markdown`, `fix-prompt`, `all` | `cli` |
 | `-d, --output-dir <dir>` | Directory for file reports | `./audit-reports` |
 | `--ignore <dirs>` | Extra comma-separated directory names to ignore | none |
-| `--ignore-rules <rules>` | Comma-separated issue types to suppress for the run | none |
+| `--ignore-rules <rules>` | Comma-separated issue types or rule ids to suppress for the run | none |
 | `--config <file>` | Explicit config file path | auto-detect |
 | `--top <count>` | Limit terminal issue details to N total ranked issues | default 7 in concise mode |
 | `--verbose` | Show full terminal details | false |
+| `--strict` | Report every finding without file-role calibration | false |
 | `--fail-on <risk>` | CI gate for `low`, `medium`, or `high` risk and above | risk-based default |
 | `--max-issues <count>` | CI gate for maximum active issues | none |
 | `--min-score <score>` | CI gate for minimum trust score | none |
 | `--json` | Shorthand for `--output json` | false |
 | `--html` | Shorthand for `--output html` | false |
+| `--sarif` | Shorthand for `--output sarif` | false |
 | `--markdown` | Shorthand for `--output markdown` | false |
 | `--fix-prompt` | Shorthand for `--output fix-prompt` | false |
 | `--all` | Shorthand for all file reports plus summary CLI output | false |
@@ -144,7 +154,28 @@ code-audit-cli scan . --ignore "fixtures,mocks,generated"
 
 ## Report Selection
 
-`--json`, `--html`, `--markdown`, `--fix-prompt`, and `--output sarif` write files to `--output-dir`. `--all` writes every file report and prints a summary-only CLI report.
+`--json`, `--html`, `--sarif`, `--markdown`, `--fix-prompt`, and `--output <formats>` write files to `--output-dir`. Formats combine, so `--json --html` writes both, and `--output all` is equivalent to `--all`: every file report plus a summary-only CLI report. Unknown format names are rejected with an error rather than ignored.
+
+Report filenames include milliseconds, so two runs in the same second do not overwrite each other.
+
+## Scan Notes
+
+When you scan a subdirectory (for example `./src`) in a project whose tests live elsewhere (for example `tests/`), those test files are located, parsed for their imports, and used for test-coverage matching. They are not audited. The run prints a note, and the same text appears in `notes` in the JSON and Markdown reports:
+
+```text
+! 10 test file(s) were found outside the scanned path (under my-project/). They were used for
+  test-coverage matching but not audited — scan the project root to include them.
+```
+
+## Exit Codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Passed the active gate (or low risk with no gate) |
+| `1` | Medium risk, or a `--max-issues` / `--min-score` gate failed |
+| `2` | High risk |
+
+The exit code is set on the process rather than forcing an immediate exit, so piped and redirected output is never truncated.
 
 ### Custom output directory
 

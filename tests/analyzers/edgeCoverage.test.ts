@@ -34,13 +34,49 @@ describe('analyzer edge coverage', () => {
         return [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }];
       }
     `;
-    const issues = analyzeHardcodedData(parseOrThrow(source, 'literal.js'), '/project/literal.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeHardcodedData(
+      parseOrThrow(source, 'literal.js'),
+      '/project/literal.js',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain("Function 'status' always returns hardcoded/literal data");
     expect(descriptions).toContain("Function 'method' always returns hardcoded/literal data");
-    expect(descriptions).toContain("Function 'maybe' always returns hardcoded/literal data");
-    expect(issues.filter(issue => issue.description.includes('hardcoded array'))).toHaveLength(1);
+    // `maybe(flag)` branches on its input: it is real logic with literal
+    // fallbacks, not a stub, and calling it a mock was a false positive.
+    expect(descriptions).not.toContain("Function 'maybe'");
+    expect(issues.filter((issue) => issue.description.includes('hardcoded array'))).toHaveLength(1);
+  });
+
+  /**
+   * Method: run the stub detector over predicates and lookup helpers.
+   * This protects ordinary functions that return literals from being reported
+   * as mock data.
+   */
+  it('does not report predicates or input-driven mappers as stubs', () => {
+    const source = `
+      function isEnabled(flag) {
+        if (flag) return true;
+        return false;
+      }
+      function levelFor(severity) {
+        switch (severity) {
+          case 'high': return 'error';
+          case 'medium': return 'warning';
+          default: return 'note';
+        }
+      }
+    `;
+    const issues = analyzeHardcodedData(
+      parseOrThrow(source, 'predicates.js'),
+      '/project/predicates.js',
+      source
+    );
+
+    expect(
+      issues.filter((issue) => issue.ruleId === 'hardcoded-data/literal-only-function')
+    ).toHaveLength(0);
   });
 
   /**
@@ -55,7 +91,11 @@ describe('analyzer edge coverage', () => {
         it("works", () => { expect(runThing()).toEqual(1); });
       });
     `;
-    const issues = analyzeFakeTests(parseOrThrow(source, 'alt.test.ts'), '/project/alt.test.ts', source);
+    const issues = analyzeFakeTests(
+      parseOrThrow(source, 'alt.test.ts'),
+      '/project/alt.test.ts',
+      source
+    );
 
     expect(issues).toEqual([]);
   });
@@ -100,11 +140,15 @@ describe('analyzer edge coverage', () => {
         return value.items.length;
       }
     `;
-    const issues = analyzeComplexity(parseOrThrow(source, 'complex.ts'), '/project/complex.ts', source);
+    const issues = analyzeComplexity(
+      parseOrThrow(source, 'complex.ts'),
+      '/project/complex.ts',
+      source
+    );
 
-    expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'high-complexity' }),
-    ]));
+    expect(issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'high-complexity' })])
+    );
   });
 
   /**
@@ -115,18 +159,24 @@ describe('analyzer edge coverage', () => {
     const testIssues = analyzeSideEffects(
       parseOrThrow('test("logs", () => { console.warn("ok"); });', 'sample.test.ts'),
       '/project/sample.test.ts',
-      'test("logs", () => { console.warn("ok"); });',
+      'test("logs", () => { console.warn("ok"); });'
     );
     const keySource = 'send("-----BEGIN PRIVATE KEY-----abc");';
-    const securityIssues = analyzeSecurity(parseOrThrow(keySource, 'key.ts'), '/project/key.ts', keySource);
+    const securityIssues = analyzeSecurity(
+      parseOrThrow(keySource, 'key.ts'),
+      '/project/key.ts',
+      keySource
+    );
 
-    expect(testIssues.some(issue => issue.description.includes('console.warn'))).toBe(false);
-    expect(securityIssues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'secret-risk',
-        description: expect.stringContaining('string literal'),
-      }),
-    ]));
+    expect(testIssues.some((issue) => issue.description.includes('console.warn'))).toBe(false);
+    expect(securityIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'secret-risk',
+          description: expect.stringContaining('string literal'),
+        }),
+      ])
+    );
   });
 
   /**
@@ -150,8 +200,12 @@ describe('analyzer edge coverage', () => {
         }
       }
     `;
-    const issues = analyzeRobustness(parseOrThrow(source, 'robust.ts'), '/project/robust.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeRobustness(
+      parseOrThrow(source, 'robust.ts'),
+      '/project/robust.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain("axios()' has no obvious try/catch");
     expect(descriptions).toContain("execute()' has no obvious try/catch");
@@ -175,10 +229,14 @@ describe('analyzer edge coverage', () => {
       setInterval("tick()", 100);
       new Function("return 1");
     `;
-    const issues = analyzeSideEffects(parseOrThrow(source, 'effects.js'), '/project/effects.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeSideEffects(
+      parseOrThrow(source, 'effects.js'),
+      '/project/effects.js',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(descriptions).toContain("globalThis.app.config");
+    expect(descriptions).toContain('globalThis.app.config');
     expect(descriptions).toContain('process.env.TOKEN');
     expect(descriptions).toContain('document.title');
     expect(descriptions).toContain('setInterval() called with a string argument');
@@ -210,8 +268,12 @@ describe('analyzer edge coverage', () => {
         }
       }
     `;
-    const issues = analyzeDeadLogic(parseOrThrow(source, 'dead-extra.ts'), '/project/dead-extra.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeDeadLogic(
+      parseOrThrow(source, 'dead-extra.ts'),
+      '/project/dead-extra.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).not.toContain('while(true) loop with no break/return');
     expect(descriptions).toContain("Duplicate switch case '1'");
@@ -233,18 +295,24 @@ describe('analyzer edge coverage', () => {
         }
       };
     `;
-    const issues = analyzeExecutionAwareness(parseOrThrow(source, 'exec-extra.js'), '/project/exec-extra.js', source);
+    const issues = analyzeExecutionAwareness(
+      parseOrThrow(source, 'exec-extra.js'),
+      '/project/exec-extra.js',
+      source
+    );
 
-    expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'unused-parameter',
-        severity: 'medium',
-        description: expect.stringContaining('input'),
-      }),
-      expect.objectContaining({
-        type: 'constant-output',
-        description: expect.stringContaining("Exported function 'helper'"),
-      }),
-    ]));
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'unused-parameter',
+          severity: 'medium',
+          description: expect.stringContaining('input'),
+        }),
+        expect.objectContaining({
+          type: 'constant-output',
+          description: expect.stringContaining("Exported function 'helper'"),
+        }),
+      ])
+    );
   });
 });

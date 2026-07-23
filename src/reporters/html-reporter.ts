@@ -1,7 +1,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { AuditResult, Issue, Severity } from '../types';
+import { toRelative } from '../engine/paths';
 import { buildFixPrompt } from './fix-prompt-reporter';
+import { reportPath } from './util';
+
+/** Maximum issue rows rendered into the HTML dashboard. */
+const HTML_ISSUE_LIMIT = 500;
 
 function escapeHTML(s: string): string {
   return s
@@ -29,7 +34,7 @@ function scoreGauge(score: number): string {
     <svg class="gauge" viewBox="0 0 200 110" xmlns="http://www.w3.org/2000/svg">
       <path d="M 10 100 A 90 90 0 0 1 190 100" stroke="#1e293b" stroke-width="18" fill="none"/>
       <path d="M 10 100 A 90 90 0 0 1 190 100" stroke="${color}" stroke-width="18" fill="none"
-        stroke-dasharray="${deg * 2.828 / 180 * 282.74} 282.74"
+        stroke-dasharray="${((deg * 2.828) / 180) * 282.74} 282.74"
         stroke-linecap="round"/>
       <text x="100" y="95" text-anchor="middle" fill="${color}" font-size="38" font-weight="bold" font-family="monospace">${score}</text>
       <text x="100" y="108" text-anchor="middle" fill="#94a3b8" font-size="11" font-family="sans-serif">/ 100</text>
@@ -51,15 +56,13 @@ function subScoreBar(label: string, value: number): string {
 }
 
 function issueRow(issue: Issue, projectPath: string): string {
-  const rel = escapeHTML(issue.file.replace(projectPath, '').replace(/^[\\/]/, ''));
-  const snippet = issue.snippet
-    ? `<pre class="snippet">${escapeHTML(issue.snippet)}</pre>`
-    : '';
+  const rel = escapeHTML(toRelative(projectPath, issue.file));
+  const snippet = issue.snippet ? `<pre class="snippet">${escapeHTML(issue.snippet)}</pre>` : '';
   return `
     <tr>
       <td><span class="badge ${severityClass(issue.severity)}">${issue.severity}</span></td>
       <td class="mono">${rel}:${issue.line}</td>
-      <td class="type-cell">${escapeHTML(issue.type)}</td>
+      <td class="type-cell">${escapeHTML(issue.ruleId ?? issue.type)}</td>
       <td>${escapeHTML(issue.description)}
         ${issue.impact ? `<div class="impact">${escapeHTML(issue.impact)}</div>` : ''}
         ${snippet}
@@ -75,27 +78,31 @@ function buildHTML(result: AuditResult): string {
   const projectName = path.basename(result.projectPath);
 
   const subScoreBars = [
-    ['Data Integrity',     subScores.dataIntegrity],
-    ['Test Reliability',   subScores.testReliability],
-    ['Logic Robustness',   subScores.logicRobustness],
+    ['Data Integrity', subScores.dataIntegrity],
+    ['Test Reliability', subScores.testReliability],
+    ['Logic Robustness', subScores.logicRobustness],
     ['Side-Effect Safety', subScores.sideEffectSafety],
   ] as [string, number][];
 
-  const issueRows = issues
-    .slice()
-    .sort((a, b) => {
-      const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
-      return order[a.severity] - order[b.severity];
-    })
-    .map(i => issueRow(i, result.projectPath))
-    .join('');
+  // A dashboard with 10 000 rows is neither readable nor a reasonable file to
+  // open in a browser; the JSON and SARIF reports carry the complete list.
+  const sortedIssues = issues.slice().sort((a, b) => {
+    const order: Record<Severity, number> = { high: 0, medium: 1, low: 2 };
+    return order[a.severity] - order[b.severity] || (b.rank ?? 0) - (a.rank ?? 0);
+  });
+  const shownIssues = sortedIssues.slice(0, HTML_ISSUE_LIMIT);
+  const issueRows = shownIssues.map((i) => issueRow(i, result.projectPath)).join('');
+  const truncatedNotice =
+    sortedIssues.length > shownIssues.length
+      ? `<div class="empty-state">Showing the ${shownIssues.length} highest-priority findings of ${sortedIssues.length}. The JSON and SARIF reports contain all of them.</div>`
+      : '';
 
-  const recItems = recommendations
-    .map(r => `<li>${escapeHTML(r)}</li>`)
-    .join('');
+  const recItems = recommendations.map((r) => `<li>${escapeHTML(r)}</li>`).join('');
 
-  const groupItems = result.issueGroups.slice(0, 12)
-    .map(g => `<div class="group">
+  const groupItems = result.issueGroups
+    .slice(0, 12)
+    .map(
+      (g) => `<div class="group">
       <div class="group-head">
         <span class="badge ${severityClass(g.severity)}">${g.severity}</span>
         <strong>${escapeHTML(g.title)}</strong>
@@ -104,15 +111,22 @@ function buildHTML(result: AuditResult): string {
       <div class="group-meta">${escapeHTML(g.files.slice(0, 5).join(', '))}${g.files.length > 5 ? ' ...' : ''}</div>
       <div class="impact">${escapeHTML(g.impact)}</div>
       <div class="action">${escapeHTML(g.recommendation)}</div>
-    </div>`)
+    </div>`
+    )
     .join('');
 
-  const hotspotItems = result.hotspots.slice(0, 8)
-    .map(h => `<li><a href="${escapeHTML(h.relativePath)}"><strong>${escapeHTML(h.relativePath)}</strong></a> <span class="conf">rank ${h.rank} · ${h.issueCount} issues · ${h.highSeverity} high</span><br/><span>${escapeHTML(h.reasons.join(' · '))}</span></li>`)
+  const hotspotItems = result.hotspots
+    .slice(0, 8)
+    .map(
+      (h) =>
+        `<li><a href="${escapeHTML(h.relativePath)}"><strong>${escapeHTML(h.relativePath)}</strong></a> <span class="conf">rank ${h.rank} · ${h.issueCount} issues · ${h.highSeverity} high</span><br/><span>${escapeHTML(h.reasons.join(' · '))}</span></li>`
+    )
     .join('');
 
   const scoreItems = result.scoreExplanation.deductions
-    .map(d => `<li><strong>-${d.points} ${escapeHTML(d.score)}</strong> ${escapeHTML(d.reason)}</li>`)
+    .map(
+      (d) => `<li><strong>-${d.points} ${escapeHTML(d.score)}</strong> ${escapeHTML(d.reason)}</li>`
+    )
     .join('');
   const fixPrompt = buildFixPrompt(result);
 
@@ -285,14 +299,15 @@ function buildHTML(result: AuditResult): string {
 
   <section>
     <h2>Issues (${issues.length})</h2>
-    ${issues.length === 0
-      ? '<div class="empty-state">✓ No issues detected</div>'
-      : `<table>
+    ${
+      issues.length === 0
+        ? '<div class="empty-state">✓ No issues detected</div>'
+        : `<table>
           <thead><tr>
-            <th>Severity</th><th>Location</th><th>Type</th><th>Description</th><th>Conf.</th>
+            <th>Severity</th><th>Location</th><th>Rule</th><th>Description</th><th>Conf.</th>
           </tr></thead>
           <tbody>${issueRows}</tbody>
-        </table>`
+        </table>${truncatedNotice}`
     }
   </section>
 
@@ -310,14 +325,7 @@ function buildHTML(result: AuditResult): string {
  * Returns the path of the written file.
  */
 export function writeHTMLReport(result: AuditResult, outputDir: string): string {
-  fs.mkdirSync(outputDir, { recursive: true });
-
-  const timestamp = new Date(result.timestamp)
-    .toISOString()
-    .replace(/[:.]/g, '-')
-    .slice(0, 19);
-
-  const filePath = path.join(outputDir, `audit-report-${timestamp}.html`);
+  const filePath = reportPath(result, outputDir, 'html');
   fs.writeFileSync(filePath, buildHTML(result), 'utf-8');
   return filePath;
 }

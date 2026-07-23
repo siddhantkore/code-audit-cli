@@ -31,6 +31,7 @@ Use `--all` to generate report files while keeping the terminal summary-only.
 Each issue can include:
 
 - `type`
+- `ruleId`
 - `severity`
 - `rank`
 - `file`
@@ -45,7 +46,7 @@ Each issue can include:
 
 ## Grouping
 
-Repeated issues are grouped by issue type and project area. This reduces noise while preserving detail in JSON and HTML output.
+Repeated issues are grouped by rule and directory. This reduces noise while preserving detail in JSON and HTML output.
 
 Examples:
 

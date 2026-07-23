@@ -16,7 +16,7 @@ function parseOrThrow(source: string, filePath: string) {
 }
 
 function analyzeTypes(issues: { type: IssueType }[]): IssueType[] {
-  return issues.map(issue => issue.type);
+  return issues.map((issue) => issue.type);
 }
 
 describe('deep static analyzer behavior', () => {
@@ -43,15 +43,16 @@ describe('deep static analyzer behavior', () => {
         beforeEach(() => setup());
       });
     `;
-    const issues = analyzeFakeTests(parseOrThrow(source, 'sample.test.ts'), '/project/sample.test.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeFakeTests(
+      parseOrThrow(source, 'sample.test.ts'),
+      '/project/sample.test.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(analyzeTypes(issues)).toEqual(expect.arrayContaining([
-      'empty-test',
-      'no-assertion',
-      'weak-assertion',
-      'fake-test',
-    ]));
+    expect(analyzeTypes(issues)).toEqual(
+      expect.arrayContaining(['empty-test', 'no-assertion', 'weak-assertion', 'fake-test'])
+    );
     expect(descriptions).toContain('Pending test');
     expect(descriptions).toContain('Empty test body');
     expect(descriptions).toContain('has no assertions');
@@ -80,12 +81,11 @@ describe('deep static analyzer behavior', () => {
       }
     `;
     const issues = analyzeDeadLogic(parseOrThrow(source, 'dead.ts'), '/project/dead.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(analyzeTypes(issues)).toEqual(expect.arrayContaining([
-      'dead-logic',
-      'constant-condition',
-    ]));
+    expect(analyzeTypes(issues)).toEqual(
+      expect.arrayContaining(['dead-logic', 'constant-condition'])
+    );
     expect(descriptions).toContain('if(true)');
     expect(descriptions).toContain('if(0)');
     expect(descriptions).toContain('Constant ternary');
@@ -115,7 +115,7 @@ describe('deep static analyzer behavior', () => {
       }
     `;
     const issues = analyzeDeadLogic(parseOrThrow(source, 'dead.ts'), '/project/dead.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain('switch statement has no default branch');
     expect(descriptions).toContain("Duplicate switch case 'a'");
@@ -138,13 +138,11 @@ describe('deep static analyzer behavior', () => {
       }
     `;
     const issues = analyzeSecurity(parseOrThrow(source, 'View.tsx'), '/project/View.tsx', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(analyzeTypes(issues)).toEqual(expect.arrayContaining([
-      'secret-risk',
-      'config-risk',
-      'side-effect',
-    ]));
+    expect(analyzeTypes(issues)).toEqual(
+      expect.arrayContaining(['secret-risk', 'config-risk', 'side-effect'])
+    );
     expect(descriptions).toContain("variable 'apiKey'");
     expect(descriptions).toContain("object property 'clientSecret'");
     expect(descriptions).toContain('CORS origin is set to "*"');
@@ -163,10 +161,14 @@ describe('deep static analyzer behavior', () => {
       const databaseUrl = "postgres://user:pass@db.example.com/app";
       const endpoints = { api: "http://localhost:3000" };
     `;
-    const issues = analyzeSecurity(parseOrThrow(source, 'service.ts'), '/project/service.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeSecurity(
+      parseOrThrow(source, 'service.ts'),
+      '/project/service.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(issues.filter(issue => issue.type === 'secret-risk')).toHaveLength(2);
+    expect(issues.filter((issue) => issue.type === 'secret-risk')).toHaveLength(2);
     expect(descriptions).toContain("variable 'aws'");
     expect(descriptions).toContain("variable 'databaseUrl'");
     expect(descriptions).toContain('Localhost URL');
@@ -185,8 +187,12 @@ describe('deep static analyzer behavior', () => {
       new Function("return danger")();
       setTimeout("danger()", 10);
     `;
-    const issues = analyzeSideEffects(parseOrThrow(source, 'worker.js'), '/project/worker.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeSideEffects(
+      parseOrThrow(source, 'worker.js'),
+      '/project/worker.js',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(issues).toHaveLength(6);
     expect(descriptions).toContain('Global state mutation');
@@ -201,7 +207,7 @@ describe('deep static analyzer behavior', () => {
    * Method: verify async and diagnostic side-effect checks distinguish dropped work from handled work.
    * This protects fire-and-forget async calls while allowing awaited, returned, and chained promises.
    */
-  it('detects fire-and-forget async calls, console diagnostics, debugger, and TODO markers', () => {
+  it('detects unawaited async calls, console diagnostics, debugger, and TODO markers', () => {
     const source = `
       // TODO: wire this to real queue
       async function publish() { return true; }
@@ -214,14 +220,79 @@ describe('deep static analyzer behavior', () => {
       console.warn("debug");
       debugger;
     `;
-    const issues = analyzeSideEffects(parseOrThrow(source, 'worker.ts'), '/project/worker.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeSideEffects(
+      parseOrThrow(source, 'worker.ts'),
+      '/project/worker.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain('Comment marker');
-    expect(descriptions).toContain("fire-and-forget async call 'publish()'");
+    expect(descriptions).toContain("Async call 'publish()' is not awaited");
     expect(descriptions).toContain('console.warn() call left in production source');
     expect(descriptions).toContain('debugger statement');
-    expect(descriptions).not.toContain("fire-and-forget async call 'fetch()'");
+    expect(descriptions).not.toContain("Async call 'fetch()'");
+    expect(issues.map((issue) => issue.ruleId)).toEqual(
+      expect.arrayContaining([
+        'side-effect/todo-comment',
+        'side-effect/unawaited-async',
+        'side-effect/console-call',
+        'side-effect/debugger',
+      ])
+    );
+  });
+
+  /**
+   * Method: call synchronous local helpers whose names appear on generic
+   * "async-sounding" name lists.
+   * This protects against the previous name-based guess, which reported every
+   * `save()`/`send()`/`query()` call in a file as an unawaited promise.
+   */
+  it('does not treat synchronous helpers with async-sounding names as promises', () => {
+    const source = `
+      function save(record) { return record.id; }
+      function query(sql) { return sql.trim(); }
+      function handler(record) {
+        save(record);
+        query("select 1");
+      }
+    `;
+    const issues = analyzeSideEffects(
+      parseOrThrow(source, 'store.ts'),
+      '/project/store.ts',
+      source
+    );
+
+    expect(issues.filter((issue) => issue.ruleId === 'side-effect/unawaited-async')).toHaveLength(
+      0
+    );
+  });
+
+  /**
+   * Method: call a helper that is awaited elsewhere in the same file.
+   * This protects the per-file async inference that replaced the name list.
+   */
+  it('flags an unawaited call to a helper that is awaited elsewhere in the file', () => {
+    const source = `
+      async function run() {
+        await persist({ id: 1 });
+      }
+      function fireAndForget() {
+        persist({ id: 2 });
+      }
+    `;
+    const issues = analyzeSideEffects(
+      parseOrThrow(source, 'store.ts'),
+      '/project/store.ts',
+      source
+    );
+
+    expect(
+      issues.some(
+        (issue) =>
+          issue.ruleId === 'side-effect/unawaited-async' && issue.description.includes('persist')
+      )
+    ).toBe(true);
   });
 
   /**
@@ -239,8 +310,12 @@ describe('deep static analyzer behavior', () => {
       const records = [{ name: "user1", email: "test@example.com" }, { name: "user2", email: "user2@example.com" }];
       const user3 = {};
     `;
-    const issues = analyzeHallucinationPatterns(parseOrThrow(source, 'mock.ts'), '/project/mock.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeHallucinationPatterns(
+      parseOrThrow(source, 'mock.ts'),
+      '/project/mock.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain('Synthetic email address detected');
     expect(descriptions).toContain('Sequential placeholder value detected');
@@ -261,11 +336,15 @@ describe('deep static analyzer behavior', () => {
       const email = "test@example.com";
       const records = [{ name: "user1", email: "user1@example.com" }, { name: "user2", email: "user2@example.com" }];
     `;
-    const issues = analyzeHallucinationPatterns(parseOrThrow(source, 'sample.test.ts'), '/project/sample.test.ts', source);
+    const issues = analyzeHallucinationPatterns(
+      parseOrThrow(source, 'sample.test.ts'),
+      '/project/sample.test.ts',
+      source
+    );
 
-    expect(issues.some(issue => issue.description.includes('test@example.com'))).toBe(false);
+    expect(issues.some((issue) => issue.description.includes('test@example.com'))).toBe(false);
     expect(issues.length).toBeGreaterThan(0);
-    expect(issues.every(issue => issue.severity === 'low')).toBe(true);
+    expect(issues.every((issue) => issue.severity === 'low')).toBe(true);
   });
 
   /**
@@ -283,14 +362,18 @@ describe('deep static analyzer behavior', () => {
         return { id: 1, name: "Venue", city: "Pune" };
       }
     `;
-    const issues = analyzeHardcodedData(parseOrThrow(source, 'data.ts'), '/project/data.ts', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeHardcodedData(
+      parseOrThrow(source, 'data.ts'),
+      '/project/data.ts',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain("Variable 'pipeline' is assigned a hardcoded array");
     expect(descriptions).toContain("Variable 'statuses' is assigned a hardcoded array");
     expect(descriptions).toContain('Function returns a hardcoded array');
     expect(descriptions).toContain('Function returns a fully hardcoded object');
-    expect(issues.some(issue => issue.severity === 'high')).toBe(true);
+    expect(issues.some((issue) => issue.severity === 'high')).toBe(true);
   });
 
   /**
@@ -303,7 +386,11 @@ describe('deep static analyzer behavior', () => {
         return [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }];
       }
     `;
-    const issues = analyzeHardcodedData(parseOrThrow(source, 'data.ts'), '/project/data.ts', source);
+    const issues = analyzeHardcodedData(
+      parseOrThrow(source, 'data.ts'),
+      '/project/data.ts',
+      source
+    );
 
     expect(issues).toHaveLength(1);
     expect(issues[0].description).toContain('Function returns a hardcoded array');
@@ -332,19 +419,29 @@ describe('deep static analyzer behavior', () => {
         return name.trim();
       }
     `;
-    const issues = analyzeComplexity(parseOrThrow(source, 'complex.js'), '/project/complex.js', source);
+    const issues = analyzeComplexity(
+      parseOrThrow(source, 'complex.js'),
+      '/project/complex.js',
+      source
+    );
 
-    expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'high-complexity',
-        description: expect.stringContaining("Function 'classify'"),
-      }),
-      expect.objectContaining({
-        type: 'unguarded-input',
-        description: expect.stringContaining("Function 'unsafeName'"),
-      }),
-    ]));
-    expect(issues.some(issue => issue.type === 'unguarded-input' && issue.description.includes("'classify'"))).toBe(false);
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'high-complexity',
+          description: expect.stringContaining("Function 'classify'"),
+        }),
+        expect.objectContaining({
+          type: 'unguarded-input',
+          description: expect.stringContaining("Function 'unsafeName'"),
+        }),
+      ])
+    );
+    expect(
+      issues.some(
+        (issue) => issue.type === 'unguarded-input' && issue.description.includes("'classify'")
+      )
+    ).toBe(false);
   });
 
   /**
@@ -352,40 +449,100 @@ describe('deep static analyzer behavior', () => {
    * This protects non-branch complexity findings that catch over-generated functions.
    */
   it('detects long functions and over-parameterized functions', () => {
-    const longBody = Array.from({ length: 61 }, (_, index) => `const value${index} = ${index};`).join('\n');
+    const longBody = Array.from(
+      { length: 61 },
+      (_, index) => `const value${index} = ${index};`
+    ).join('\n');
     const source = `
       function oversized(a, b, c, d, e, f) {
         ${longBody}
         return a + b + c + d + e + f;
       }
     `;
-    const issues = analyzeComplexity(parseOrThrow(source, 'complex.js'), '/project/complex.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const issues = analyzeComplexity(
+      parseOrThrow(source, 'complex.js'),
+      '/project/complex.js',
+      source
+    );
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(descriptions).toContain('non-blank lines long');
+    expect(descriptions).toContain('non-blank lines of its own logic');
     expect(descriptions).toContain('accepts 6 parameters');
+  });
+
+  /**
+   * Method: measure a function whose body is mostly nested handlers.
+   * This protects against charging a container function for lines that belong
+   * to the callbacks inside it, which reported the same code several times.
+   */
+  it('does not report a container function for the length of its nested handlers', () => {
+    const handler = (name: string) =>
+      `${name}() {\n${Array.from({ length: 40 }, (_, i) => `  const v${i} = ${i};`).join('\n')}\n}`;
+    const source = `
+      function register(app) {
+        app.on({
+          ${handler('first')},
+          ${handler('second')}
+        });
+      }
+    `;
+    const issues = analyzeComplexity(
+      parseOrThrow(source, 'register.js'),
+      '/project/register.js',
+      source
+    );
+    const longFunctions = issues.filter(
+      (issue) => issue.ruleId === 'high-complexity/long-function'
+    );
+
+    expect(longFunctions.map((issue) => issue.description)).not.toEqual(
+      expect.arrayContaining([expect.stringContaining("Function 'register'")])
+    );
   });
 
   /**
    * Method: verify destructured, defaulted, and rest parameters are checked for actual reads.
    * This protects unused-input detection beyond plain identifier parameters.
    */
-  it('detects unused destructured and rest parameters without counting nested function reads', () => {
+  it('detects unused destructured and rest parameters and counts closure reads as usage', () => {
     const source = `
-      export function normalize({ used, unused }, rest = [], ...extra) {
+      export function normalize({ used, viaClosure }, rest = [], ...neverRead) {
         function nested() {
-          return unused + extra.length;
+          return viaClosure;
         }
-        return used + rest.length;
+        return used + rest.length + nested();
       }
     `;
-    const issues = analyzeExecutionAwareness(parseOrThrow(source, 'exec.ts'), '/project/exec.ts', source);
-    const unused = issues.find(issue => issue.type === 'unused-parameter');
-    const reportedParams = unused?.description
-      .split(': ')[1]
-      .replace('.', '')
-      .split(', ');
+    const issues = analyzeExecutionAwareness(
+      parseOrThrow(source, 'exec.ts'),
+      '/project/exec.ts',
+      source
+    );
+    const unused = issues.find((issue) => issue.type === 'unused-parameter');
+    const reportedParams = unused?.description.split(': ')[1].replace('.', '').split(', ');
 
-    expect(reportedParams).toEqual(['unused', 'extra']);
+    // `viaClosure` is read by a nested function, so it is used — reporting it
+    // was a false positive on every factory/closure-style helper.
+    expect(reportedParams).toEqual(['neverRead']);
+  });
+
+  /**
+   * Method: return a closure that consumes an outer parameter.
+   * This protects the most common closure shape from being reported as an
+   * unused input.
+   */
+  it('treats parameters captured by a returned closure as used', () => {
+    const source = `
+      export function makeAdder(base) {
+        return (value) => base + value;
+      }
+    `;
+    const issues = analyzeExecutionAwareness(
+      parseOrThrow(source, 'closure.ts'),
+      '/project/closure.ts',
+      source
+    );
+
+    expect(issues.filter((issue) => issue.type === 'unused-parameter')).toHaveLength(0);
   });
 });

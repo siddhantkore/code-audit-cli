@@ -1,15 +1,17 @@
 import chalk from 'chalk';
 import { AuditResult, Hotspot, Issue, IssueGroup, Severity } from '../types';
+import { toRelative } from '../engine/paths';
 
 type CLIMode = 'summary' | 'concise' | 'full';
 
 // ─── Colour helpers ──────────────────────────────────────────────────────────
 
-const severityColor = (s: Severity) => ({
-  high:   chalk.red,
-  medium: chalk.yellow,
-  low:    chalk.blue,
-}[s] ?? chalk.white);
+const severityColor = (s: Severity) =>
+  ({
+    high: chalk.red,
+    medium: chalk.yellow,
+    low: chalk.blue,
+  })[s] ?? chalk.white;
 
 const riskColor = (score: number) => {
   if (score >= 75) return chalk.green;
@@ -21,8 +23,8 @@ const riskColor = (score: number) => {
 
 function bar(value: number, width = 30): string {
   const filled = Math.round((value / 100) * width);
-  const empty  = width - filled;
-  const color  = value >= 75 ? chalk.green : value >= 45 ? chalk.yellow : chalk.red;
+  const empty = width - filled;
+  const color = value >= 75 ? chalk.green : value >= 45 ? chalk.yellow : chalk.red;
   return color('█'.repeat(filled)) + chalk.gray('░'.repeat(empty));
 }
 
@@ -46,14 +48,16 @@ function badge(severity: Severity): string {
 // ─── Issue printer ───────────────────────────────────────────────────────────
 
 function printIssue(issue: Issue, index: number, projectPath: string): void {
-  const rel = issue.file.replace(projectPath, '').replace(/^[\\/]/, '');
-  const loc  = chalk.cyan(`${rel}:${issue.line}`);
+  const rel = toRelative(projectPath, issue.file);
+  const loc = chalk.cyan(`${rel}:${issue.line}`);
   const rank = issue.rank !== undefined ? chalk.gray(`rank ${issue.rank}`) : '';
-  const conf = chalk.gray(`(${Math.round(issue.confidence * 100)}% confidence${rank ? ` · ${rank}` : ''})`);
+  const conf = chalk.gray(
+    `(${Math.round(issue.confidence * 100)}% confidence${rank ? ` · ${rank}` : ''})`
+  );
 
   console.log();
   console.log(`  ${chalk.gray(`${index + 1}.`)} ${badge(issue.severity)}  ${loc}  ${conf}`);
-  console.log(`     ${chalk.gray(issue.type)}  →  ${issue.description}`);
+  console.log(`     ${chalk.gray(issue.ruleId ?? issue.type)}  →  ${issue.description}`);
   if (issue.impact) {
     console.log(`     ${chalk.gray('Impact')}  ${issue.impact}`);
   }
@@ -68,12 +72,14 @@ function printIssue(issue: Issue, index: number, projectPath: string): void {
 
 function printGroup(group: IssueGroup, index: number, projectPath: string): void {
   const representative = group.representative;
-  const rel = representative.file.replace(projectPath, '').replace(/^[\\/]/, '');
+  const rel = toRelative(projectPath, representative.file);
   const files = group.files.slice(0, 4).join(', ');
   const more = group.files.length > 4 ? ` +${group.files.length - 4} more` : '';
 
   console.log();
-  console.log(`  ${chalk.gray(`${index + 1}.`)} ${badge(group.severity)}  ${chalk.white.bold(group.title)}  ${chalk.gray(`rank ${group.rank}`)}`);
+  console.log(
+    `  ${chalk.gray(`${index + 1}.`)} ${badge(group.severity)}  ${chalk.white.bold(group.title)}  ${chalk.gray(`rank ${group.rank}`)}`
+  );
   console.log(`     ${chalk.gray('First seen')} ${chalk.cyan(`${rel}:${representative.line}`)}`);
   console.log(`     ${chalk.gray('Files')}      ${files}${more}`);
   console.log(`     ${chalk.gray('Impact')}     ${group.impact}`);
@@ -83,7 +89,9 @@ function printGroup(group: IssueGroup, index: number, projectPath: string): void
 function printHotspot(hotspot: Hotspot, index: number): void {
   console.log(
     `  ${chalk.gray(`${index + 1}.`)} ${chalk.cyan(hotspot.relativePath)}  ` +
-    chalk.gray(`rank ${hotspot.rank} · ${hotspot.issueCount} issues · ${hotspot.highSeverity} high`),
+      chalk.gray(
+        `rank ${hotspot.rank} · ${hotspot.issueCount} issues · ${hotspot.highSeverity} high`
+      )
   );
   console.log(`     ${chalk.gray(hotspot.reasons.join(' · '))}`);
 }
@@ -130,7 +138,10 @@ function selectIssueDetails(issues: Issue[], top?: number, mode: CLIMode = 'conc
 
 // ─── Public API ──────────────────────────────────────────────────────────────
 
-export function renderCLI(result: AuditResult, options: { top?: number; mode?: CLIMode } = {}): void {
+export function renderCLI(
+  result: AuditResult,
+  options: { top?: number; mode?: CLIMode } = {}
+): void {
   const { score, risk, subScores, summary, issues, recommendations } = result;
   const mode = options.mode ?? 'concise';
   const color = riskColor(score);
@@ -139,29 +150,41 @@ export function renderCLI(result: AuditResult, options: { top?: number; mode?: C
   console.log(divider('CODE AUDIT REPORT', '═'));
   console.log(chalk.gray(`  Project  : ${result.projectPath}`));
   console.log(chalk.gray(`  Scanned  : ${new Date(result.timestamp).toLocaleString()}`));
-  console.log(chalk.gray(`  Files    : ${summary.totalFiles} (${summary.sourceFiles} source, ${summary.testFiles} test)`));
-  console.log(chalk.gray(`  LOC      : ${result.metrics.totalLinesOfCode}   Dependency edges: ${result.metrics.dependencyEdges}`));
+  console.log(
+    chalk.gray(
+      `  Files    : ${summary.totalFiles} (${summary.sourceFiles} source, ${summary.testFiles} test)`
+    )
+  );
+  console.log(
+    chalk.gray(
+      `  LOC      : ${result.metrics.totalLinesOfCode}   Dependency edges: ${result.metrics.dependencyEdges}`
+    )
+  );
   console.log();
 
   // ── Trust Score ─────────────────────────────────────────────
   console.log(divider('TRUST SCORE'));
   console.log();
-  console.log(`  ${color.bold(`${score}/100`)}  ${bar(score)}  ${color.bold(risk.toUpperCase() + ' RISK')}`);
+  console.log(
+    `  ${color.bold(`${score}/100`)}  ${bar(score)}  ${color.bold(risk.toUpperCase() + ' RISK')}`
+  );
   console.log();
 
   // ── Sub-scores ───────────────────────────────────────────────
   console.log(divider('SUB-SCORES'));
   console.log();
   const sub = [
-    ['Data Integrity',    subScores.dataIntegrity],
-    ['Test Reliability',  subScores.testReliability],
-    ['Logic Robustness',  subScores.logicRobustness],
-    ['Side-Effect Safety',subScores.sideEffectSafety],
+    ['Data Integrity', subScores.dataIntegrity],
+    ['Test Reliability', subScores.testReliability],
+    ['Logic Robustness', subScores.logicRobustness],
+    ['Side-Effect Safety', subScores.sideEffectSafety],
   ] as [string, number][];
 
   for (const [label, val] of sub) {
     const pad = label.padEnd(20);
-    console.log(`  ${chalk.white(pad)} ${bar(val, 20)}  ${riskColor(val).bold(String(val).padStart(3))}`);
+    console.log(
+      `  ${chalk.white(pad)} ${bar(val, 20)}  ${riskColor(val).bold(String(val).padStart(3))}`
+    );
   }
   console.log();
 
@@ -170,16 +193,33 @@ export function renderCLI(result: AuditResult, options: { top?: number; mode?: C
   console.log();
   console.log(
     `  Total: ${chalk.bold(summary.totalIssues)}   ` +
-    `${chalk.red.bold(summary.highSeverity + ' high')}   ` +
-    `${chalk.yellow.bold(summary.mediumSeverity + ' medium')}   ` +
-    `${chalk.blue.bold(summary.lowSeverity + ' low')}`,
+      `${chalk.red.bold(summary.highSeverity + ' high')}   ` +
+      `${chalk.yellow.bold(summary.mediumSeverity + ' medium')}   ` +
+      `${chalk.blue.bold(summary.lowSeverity + ' low')}`
   );
-  console.log(chalk.gray(
-    `  Files with issues: ${result.metrics.filesWithIssues}   ` +
-    `Untested source surfaces: ${result.metrics.sourceFilesWithoutTests}   ` +
-    `Duplicate blocks: ${result.metrics.duplicateBlocks}   ` +
-    `Suppressed: ${summary.suppressedIssues}`,
-  ));
+  console.log(
+    chalk.gray(
+      `  Files with issues: ${result.metrics.filesWithIssues}   ` +
+        `Untested source surfaces: ${result.metrics.sourceFilesWithoutTests}   ` +
+        `Duplicate blocks: ${result.metrics.duplicateBlocks}   ` +
+        `Suppressed: ${summary.suppressedIssues}`
+    )
+  );
+
+  const contextSuppressed = result.suppressedIssues.filter(
+    (issue) => issue.suppressedBy === 'context'
+  ).length;
+  if (contextSuppressed > 0) {
+    console.log(
+      chalk.gray(
+        `  ${contextSuppressed} finding(s) were calibrated away as expected for their file type (--strict to see them).`
+      )
+    );
+  }
+
+  for (const note of result.notes) {
+    console.log(chalk.yellow(`  ! ${note}`));
+  }
 
   if (issues.length === 0) {
     console.log();
@@ -197,11 +237,15 @@ export function renderCLI(result: AuditResult, options: { top?: number; mode?: C
   if (mode === 'full' && result.priorityGroups.length > 0) {
     console.log();
     console.log(divider('CRITICAL FIX FIRST'));
-    result.priorityGroups.slice(0, 5).forEach((group, i) => printGroup(group, i, result.projectPath));
+    result.priorityGroups
+      .slice(0, 5)
+      .forEach((group, i) => printGroup(group, i, result.projectPath));
   }
 
   const stabilityGroups = result.issueGroups
-    .filter(group => !result.priorityGroups.slice(0, 5).some(priority => priority.id === group.id))
+    .filter(
+      (group) => !result.priorityGroups.slice(0, 5).some((priority) => priority.id === group.id)
+    )
     .slice(0, 5);
   if (mode === 'full' && stabilityGroups.length > 0) {
     console.log();
@@ -223,7 +267,9 @@ export function renderCLI(result: AuditResult, options: { top?: number; mode?: C
     console.log(divider('SCORE BREAKDOWN'));
     console.log();
     for (const deduction of result.scoreExplanation.deductions) {
-      console.log(`  ${chalk.yellow(`-${deduction.points}`)} ${chalk.white(deduction.score)}  ${chalk.gray(deduction.reason)}`);
+      console.log(
+        `  ${chalk.yellow(`-${deduction.points}`)} ${chalk.white(deduction.score)}  ${chalk.gray(deduction.reason)}`
+      );
     }
     if (result.scoreExplanation.deductions.length === 0) {
       console.log(chalk.green('  No score deductions were applied.'));
@@ -238,12 +284,19 @@ export function renderCLI(result: AuditResult, options: { top?: number; mode?: C
     selectedIssues.forEach((issue, i) => printIssue(issue, i, result.projectPath));
     if (issues.length > selectedIssues.length) {
       console.log();
-      const reason = options.top !== undefined ? `top ${selectedIssues.length} ranked issues` : `${selectedIssues.length} highest-ranked issues`;
-      console.log(chalk.gray(`  Showing ${reason}. JSON/HTML reports include all ${issues.length}.`));
+      const reason =
+        options.top !== undefined
+          ? `top ${selectedIssues.length} ranked issues`
+          : `${selectedIssues.length} highest-ranked issues`;
+      console.log(
+        chalk.gray(`  Showing ${reason}. JSON/HTML reports include all ${issues.length}.`)
+      );
     }
   } else if (mode === 'summary' && issues.length > 0) {
     console.log();
-    console.log(chalk.gray(`  Details and recommendations are available in the generated report files.`));
+    console.log(
+      chalk.gray(`  Details and recommendations are available in the generated report files.`)
+    );
   }
 
   // ── Recommendations ───────────────────────────────────────────

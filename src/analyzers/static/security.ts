@@ -3,11 +3,14 @@ import * as t from '@babel/types';
 import { Issue } from '../../types';
 import { ParsedAST, getSnippet } from '../../engine/parser';
 
-const SECRET_NAME = /(api[_-]?key|secret|token|password|passwd|private[_-]?key|client[_-]?secret|access[_-]?key)/i;
-const SECRET_VALUE = /^(sk-[A-Za-z0-9]{16,}|pk_[A-Za-z0-9]{16,}|[A-Za-z0-9_=-]{32,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
+const SECRET_NAME =
+  /(api[_-]?key|secret|token|password|passwd|private[_-]?key|client[_-]?secret|access[_-]?key)/i;
+const SECRET_VALUE =
+  /^(sk-[A-Za-z0-9]{16,}|pk_[A-Za-z0-9]{16,}|[A-Za-z0-9_=-]{32,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
 const AWS_ACCESS_KEY = /\bAKIA[0-9A-Z]{16}\b/;
 const PRIVATE_KEY_BLOCK = /-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/;
-const DB_URL_WITH_CREDENTIALS = /^(postgres|postgresql|mysql|mongodb|redis):\/\/[^:\s/]+:[^@\s/]+@/i;
+const DB_URL_WITH_CREDENTIALS =
+  /^(postgres|postgresql|mysql|mongodb|redis):\/\/[^:\s/]+:[^@\s/]+@/i;
 const LOCALHOST_URL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\b/i;
 
 function propertyName(node: t.ObjectProperty['key']): string | null {
@@ -26,19 +29,22 @@ function memberName(node: t.MemberExpression): string {
   return prop;
 }
 
-export function analyzeSecurity(
-  ast: ParsedAST,
-  filePath: string,
-  source: string,
-): Issue[] {
+export function analyzeSecurity(ast: ParsedAST, filePath: string, source: string): Issue[] {
   const issues: Issue[] = [];
-  const isTestOrConfig = /\.(test|spec|config)\.[cm]?[jt]sx?$|__tests__[\\/]/.test(filePath) ||
+  const isTestOrConfig =
+    /\.(test|spec|config)\.[cm]?[jt]sx?$|__tests__[\\/]/.test(filePath) ||
     /(^|[\\/])config[\\/]/i.test(filePath);
 
   const checkSecretLiteral = (value: string, line: number, context: string) => {
-    if (!AWS_ACCESS_KEY.test(value) && !PRIVATE_KEY_BLOCK.test(value) && !DB_URL_WITH_CREDENTIALS.test(value)) return;
+    if (
+      !AWS_ACCESS_KEY.test(value) &&
+      !PRIVATE_KEY_BLOCK.test(value) &&
+      !DB_URL_WITH_CREDENTIALS.test(value)
+    )
+      return;
     issues.push({
       type: 'secret-risk',
+      ruleId: 'secret-risk/credential-literal',
       severity: 'high',
       file: filePath,
       line,
@@ -57,11 +63,12 @@ export function analyzeSecurity(
         if (SECRET_NAME.test(node.id.name) && SECRET_VALUE.test(node.init.value)) {
           issues.push({
             type: 'secret-risk',
+            ruleId: 'secret-risk/named-secret',
             severity: 'high',
             file: filePath,
             line,
             description: `Possible hardcoded secret in variable '${node.id.name}'. Move credentials to environment or secret storage.`,
-            confidence: 0.90,
+            confidence: 0.9,
             snippet: getSnippet(source, line),
           });
         }
@@ -77,6 +84,7 @@ export function analyzeSecurity(
         if (key && SECRET_NAME.test(key) && SECRET_VALUE.test(node.value.value)) {
           issues.push({
             type: 'secret-risk',
+            ruleId: 'secret-risk/named-secret',
             severity: 'high',
             file: filePath,
             line,
@@ -85,11 +93,16 @@ export function analyzeSecurity(
             snippet: getSnippet(source, line),
           });
         }
-        checkSecretLiteral(node.value.value, line, key ? `object property '${key}'` : 'object property');
+        checkSecretLiteral(
+          node.value.value,
+          line,
+          key ? `object property '${key}'` : 'object property'
+        );
 
         if (key === 'origin' && node.value.value === '*') {
           issues.push({
             type: 'config-risk',
+            ruleId: 'config-risk/cors-wildcard',
             severity: 'medium',
             file: filePath,
             line,
@@ -102,6 +115,7 @@ export function analyzeSecurity(
         if (!isTestOrConfig && LOCALHOST_URL.test(node.value.value)) {
           issues.push({
             type: 'config-risk',
+            ruleId: 'config-risk/localhost-url',
             severity: 'low',
             file: filePath,
             line,
@@ -128,6 +142,7 @@ export function analyzeSecurity(
         if (left.endsWith('innerHTML')) {
           issues.push({
             type: 'side-effect',
+            ruleId: 'side-effect/inner-html',
             severity: 'medium',
             file: filePath,
             line,
@@ -144,11 +159,13 @@ export function analyzeSecurity(
         if (t.isJSXIdentifier(node.name) && node.name.name === 'dangerouslySetInnerHTML') {
           issues.push({
             type: 'side-effect',
+            ruleId: 'side-effect/dangerous-html',
             severity: 'high',
             file: filePath,
             line,
-            description: 'dangerouslySetInnerHTML requires explicit sanitization; verify this data path manually.',
-            confidence: 0.90,
+            description:
+              'dangerouslySetInnerHTML requires explicit sanitization; verify this data path manually.',
+            confidence: 0.9,
             snippet: getSnippet(source, line),
           });
         }
@@ -162,10 +179,12 @@ export function analyzeSecurity(
         if (/(query|execute|raw|sql)/i.test(calleeText)) {
           issues.push({
             type: 'secret-risk',
+            ruleId: 'secret-risk/query-template',
             severity: 'high',
             file: filePath,
             line,
-            description: 'Template literal is passed to a query-like call; use parameterized queries to avoid injection risk.',
+            description:
+              'Template literal is passed to a query-like call; use parameterized queries to avoid injection risk.',
             confidence: 0.74,
             snippet: getSnippet(source, line),
           });
@@ -181,7 +200,7 @@ export function analyzeSecurity(
 
 function dedup(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
-  return issues.filter(i => {
+  return issues.filter((i) => {
     const key = `${i.type}:${i.line}:${i.description}`;
     if (seen.has(key)) return false;
     seen.add(key);

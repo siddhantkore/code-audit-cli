@@ -30,6 +30,8 @@ export type IssueType =
 export interface Issue {
   /** Category of the detected problem */
   type: IssueType;
+  /** Stable rule identifier, e.g. `side-effect/console-call` */
+  ruleId?: string;
   /** How severe the problem is */
   severity: Severity;
   /** Absolute path to the source file */
@@ -52,7 +54,9 @@ export interface Issue {
   /** Stable fingerprint for suppression/grouping across runs */
   fingerprint?: string;
   /** Suppression source when ignored */
-  suppressedBy?: 'inline' | 'config' | 'cli';
+  suppressedBy?: 'inline' | 'config' | 'cli' | 'context';
+  /** Why calibration changed or dropped this finding */
+  calibrationReason?: string;
   /** Short code excerpt for context */
   snippet?: string;
 }
@@ -94,9 +98,12 @@ export interface FileAnalysis {
 export interface ProjectMetrics {
   totalLinesOfCode: number;
   filesWithIssues: number;
+  /** Source surfaces with no matching test file (full count, not capped by reporting limits) */
   sourceFilesWithoutTests: number;
   dependencyEdges: number;
   duplicateBlocks: number;
+  /** Test files found outside the scanned path (e.g. `tests/` when scanning `src/`) */
+  externalTestFiles?: number;
 }
 
 export interface SubScores {
@@ -149,6 +156,8 @@ export interface AuditResult {
   hotspots: Hotspot[];
   summary: AuditSummary;
   recommendations: string[];
+  /** Scan-level warnings, e.g. tests living outside the scanned path */
+  notes: string[];
 }
 
 export interface ScanOptions {
@@ -161,4 +170,6 @@ export interface ScanOptions {
   ignore?: string[];
   ignoreRules?: string[];
   configPath?: string;
+  /** Report every finding without file-role calibration (no context filtering) */
+  strict?: boolean;
 }

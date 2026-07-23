@@ -12,8 +12,11 @@ import { writeSARIFReport } from '../reporters/sarif-reporter';
 import { writeMarkdownReport } from '../reporters/markdown-reporter';
 import { writeFixPromptReport } from '../reporters/fix-prompt-reporter';
 import { computeExitCode, parseRisk } from './exitPolicy';
+import { parseIntegerOption, resolveOutput } from './options';
 
-const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf-8'));
+const packageJson = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf-8')
+);
 const version = packageJson.version;
 
 const program = new Command();
@@ -22,8 +25,8 @@ program
   .name('code-audit')
   .description(
     chalk.bold('code-audit') +
-    ' — Static audit tool for AI-generated code.\n' +
-    '  Detects hardcoded data, hallucinations, weak tests, and fragile logic.',
+      ' — Static audit tool for AI-generated code.\n' +
+      '  Detects hardcoded data, hallucinations, weak tests, and fragile logic.'
   )
   .version(version, '-v, --version');
 
@@ -35,132 +38,83 @@ program
   .option(
     '-o, --output <formats>',
     'Output formats: cli, json, html, sarif, markdown, fix-prompt, all  (comma-separated)',
-    'cli',
+    'cli'
   )
   .option(
     '-d, --output-dir <dir>',
     'Directory to write json/html/sarif/markdown/fix-prompt reports into',
-    './audit-reports',
+    './audit-reports'
   )
   .option(
     '--ignore <dirs>',
     'Comma-separated directory names to ignore (in addition to defaults)',
-    '',
+    ''
   )
-  .option(
-    '--ignore-rules <rules>',
-    'Comma-separated issue types to suppress for this run',
-    '',
-  )
-  .option(
-    '--config <file>',
-    'Path to code-audit.config.json',
-    '',
-  )
-  .option(
-    '--top <count>',
-    'Show only the top N ranked issues in CLI issue details',
-    '',
-  )
+  .option('--ignore-rules <rules>', 'Comma-separated issue types to suppress for this run', '')
+  .option('--config <file>', 'Path to code-audit.config.json', '')
+  .option('--top <count>', 'Show only the top N ranked issues in CLI issue details', '')
   .option('--verbose', 'Show full CLI details, groups, hotspots, and recommendations')
-  .option(
-    '--fail-on <risk>',
-    'CI gate: fail when risk is at or above low, medium, or high',
-    '',
-  )
+  .option('--fail-on <risk>', 'CI gate: fail when risk is at or above low, medium, or high', '')
   .option(
     '--max-issues <count>',
     'CI gate: fail when total active issues are greater than count',
-    '',
+    ''
   )
-  .option(
-    '--min-score <score>',
-    'CI gate: fail when trust score is below score',
-    '',
-  )
+  .option('--min-score <score>', 'CI gate: fail when trust score is below score', '')
+  .option('--strict', 'Report every finding without file-role calibration')
   .option('--no-color', 'Disable color output')
   .option('--json', 'Shorthand for --output json')
   .option('--html', 'Shorthand for --output html')
+  .option('--sarif', 'Shorthand for --output sarif')
   .option('--markdown', 'Shorthand for --output markdown')
   .option('--fix-prompt', 'Shorthand for --output fix-prompt')
   .option('--all', 'Shorthand for --output all')
   .action(async (scanPath: string | undefined, opts) => {
-    const targetPath = scanPath
-      ? path.resolve(scanPath)
-      : process.cwd();
+    if (opts.color === false) chalk.level = 0;
 
-    // Validate path
+    const targetPath = scanPath ? path.resolve(scanPath) : process.cwd();
+
+    const fail = (message: string): void => {
+      console.error(chalk.red(`\n  ✗ ${message}\n`));
+      process.exitCode = 1;
+    };
+
     if (!fs.existsSync(targetPath)) {
-      console.error(chalk.red(`\n  ✗ Path not found: ${targetPath}\n`));
-      process.exit(1);
+      fail(`Path not found: ${targetPath}`);
+      return;
     }
 
-    // Resolve output formats
-    let outputFormats: string[];
-    if (opts.all)  outputFormats = ['cli', 'json', 'html', 'sarif', 'markdown', 'fix-prompt'];
-    else if (opts.json) outputFormats = ['json'];
-    else if (opts.html) outputFormats = ['html'];
-    else if (opts.markdown) outputFormats = ['markdown'];
-    else if (opts.fixPrompt) outputFormats = ['fix-prompt'];
-    else {
-      outputFormats = (opts.output as string)
+    const output = resolveOutput(opts);
+    if (output.unknown.length > 0) {
+      fail(
+        `Unknown output format(s): ${output.unknown.join(', ')}. ` +
+          `Valid formats: cli, json, html, sarif, markdown, fix-prompt, all`
+      );
+      return;
+    }
+
+    const splitList = (value: string | undefined): string[] =>
+      (value ?? '')
         .split(',')
-        .map((f: string) => f.trim().toLowerCase())
+        .map((item) => item.trim())
         .filter(Boolean);
+
+    const ignoreList = splitList(opts.ignore);
+    const ignoreRules = splitList(opts.ignoreRules);
+
+    const top = parseIntegerOption(opts.top, '--top');
+    const maxIssues = parseIntegerOption(opts.maxIssues, '--max-issues');
+    const minScore = parseIntegerOption(opts.minScore, '--min-score', { max: 100 });
+    const numericError = top.error ?? maxIssues.error ?? minScore.error;
+    if (numericError) {
+      fail(numericError);
+      return;
     }
 
-    // Always include CLI unless explicitly suppressed
-    if (!outputFormats.includes('cli') &&
-        !outputFormats.includes('json') &&
-        !outputFormats.includes('html') &&
-        !outputFormats.includes('sarif') &&
-        !outputFormats.includes('markdown') &&
-        !outputFormats.includes('fix-prompt')) {
-      outputFormats = ['cli'];
-    }
-
-    // If only machine-readable formats are requested, skip the full CLI report
-    const showCLI = outputFormats.includes('cli') ||
-                    outputFormats.includes('all') ||
-                    (!outputFormats.includes('json') && !outputFormats.includes('html') && !outputFormats.includes('sarif') &&
-                     !outputFormats.includes('markdown') && !outputFormats.includes('fix-prompt'));
-
-    const ignoreList = opts.ignore
-      ? (opts.ignore as string).split(',').map((s: string) => s.trim()).filter(Boolean)
-      : [];
-    const ignoreRules = opts.ignoreRules
-      ? (opts.ignoreRules as string).split(',').map((s: string) => s.trim()).filter(Boolean)
-      : [];
-    const top = opts.top === ''
-      ? undefined
-      : Number.parseInt(opts.top as string, 10);
-    if (top !== undefined && (!Number.isInteger(top) || top < 0)) {
-      console.error(chalk.red(`\n  ✗ --top must be a non-negative integer\n`));
-      process.exit(1);
-    }
-
-    const failOn = opts.failOn === ''
-      ? undefined
-      : parseRisk(opts.failOn as string);
+    const failOn = opts.failOn === '' ? undefined : parseRisk(opts.failOn as string);
     if (opts.failOn !== '' && !failOn) {
-      console.error(chalk.red(`\n  ✗ --fail-on must be one of: low, medium, high\n`));
-      process.exit(1);
-    }
-
-    const maxIssues = opts.maxIssues === ''
-      ? undefined
-      : Number.parseInt(opts.maxIssues as string, 10);
-    if (maxIssues !== undefined && (!Number.isInteger(maxIssues) || maxIssues < 0)) {
-      console.error(chalk.red(`\n  ✗ --max-issues must be a non-negative integer\n`));
-      process.exit(1);
-    }
-
-    const minScore = opts.minScore === ''
-      ? undefined
-      : Number.parseInt(opts.minScore as string, 10);
-    if (minScore !== undefined && (!Number.isInteger(minScore) || minScore < 0 || minScore > 100)) {
-      console.error(chalk.red(`\n  ✗ --min-score must be an integer from 0 to 100\n`));
-      process.exit(1);
+      fail('--fail-on must be one of: low, medium, high');
+      return;
     }
 
     console.log(chalk.gray(`\n  Scanning ${chalk.white(targetPath)} …`));
@@ -172,55 +126,59 @@ program
         ignore: ignoreList,
         ignoreRules,
         configPath: opts.config || undefined,
+        strict: Boolean(opts.strict),
       });
     } catch (err: any) {
-      console.error(chalk.red(`\n  ✗ Scan failed: ${err.message}\n`));
-      process.exit(1);
+      fail(`Scan failed: ${err.message}`);
+      return;
     }
 
     // ── Output ─────────────────────────────────────────────────
-    if (showCLI || outputFormats.includes('cli') || outputFormats.includes('all')) {
-      renderCLI(result, {
-        top,
-        mode: opts.all || outputFormats.includes('all')
-          ? 'summary'
-          : opts.verbose
-            ? 'full'
-            : 'concise',
-      });
+    if (output.showCLI) {
+      renderCLI(result, { top: top.value, mode: output.mode });
     }
 
     const outputDir = path.resolve(opts.outputDir as string);
 
-    if (outputFormats.includes('json') || outputFormats.includes('all')) {
+    if (output.formats.includes('json')) {
       const jsonPath = writeJSONReport(result, outputDir);
       console.log(chalk.green(`  ✓ JSON report written to: `) + chalk.cyan(jsonPath));
     }
 
-    if (outputFormats.includes('html') || outputFormats.includes('all')) {
+    if (output.formats.includes('html')) {
       const htmlPath = writeHTMLReport(result, outputDir);
       console.log(chalk.green(`  ✓ HTML report written to: `) + chalk.cyan(htmlPath));
       console.log(chalk.gray(`    Open in browser: `) + chalk.white(`file://${htmlPath}`));
     }
 
-    if (outputFormats.includes('sarif') || outputFormats.includes('all')) {
+    if (output.formats.includes('sarif')) {
       const sarifPath = writeSARIFReport(result, outputDir);
       console.log(chalk.green(`  ✓ SARIF report written to: `) + chalk.cyan(sarifPath));
     }
 
-    if (outputFormats.includes('markdown') || outputFormats.includes('all')) {
+    if (output.formats.includes('markdown')) {
       const markdownPath = writeMarkdownReport(result, outputDir);
       console.log(chalk.green(`  ✓ Markdown report written to: `) + chalk.cyan(markdownPath));
     }
 
-    if (outputFormats.includes('fix-prompt') || outputFormats.includes('all')) {
+    if (output.formats.includes('fix-prompt')) {
       const fixPromptPath = writeFixPromptReport(result, outputDir);
       console.log(chalk.green(`  ✓ Fix prompt written to: `) + chalk.cyan(fixPromptPath));
     }
 
+    for (const note of result.notes) {
+      console.log(chalk.yellow(`  ! ${note}`));
+    }
+
     console.log();
 
-    process.exit(computeExitCode(result, { failOn: failOn ?? undefined, maxIssues, minScore }));
+    // Set the exit code instead of calling process.exit(): an immediate exit
+    // truncates piped or redirected stdout, which is exactly how CI reads this.
+    process.exitCode = computeExitCode(result, {
+      failOn: failOn ?? undefined,
+      maxIssues: maxIssues.value,
+      minScore: minScore.value,
+    });
   });
 
 // ─── info command ─────────────────────────────────────────────────────────────
@@ -256,9 +214,17 @@ ${chalk.cyan('Scoring')}
   Trust Score: 0–100 (Low Risk ≥75 · Medium Risk ≥45 · High Risk <45)
   Sub-scores: Data Integrity · Test Reliability · Logic Robustness · Side-Effect Safety
 
+${chalk.cyan('Calibration')}
+  Every finding carries a rule id such as ${chalk.yellow('side-effect/console-call')}.
+  Findings that are expected for a file's role are reported as calibrated away:
+  console output in CLI/logger/script files, sample data in fixtures and tests,
+  and structural findings in generated or declaration files.
+  Use ${chalk.yellow('--strict')} to report everything without calibration.
+
 ${chalk.cyan('Suppressions')}
   Inline: // code-audit-ignore-next-line
   Inline by rule: // code-audit-ignore-next-line: hardcoded-data
+  Inline by rule id: // code-audit-ignore-next-line: side-effect/console-call
   CLI: --ignore-rules hardcoded-data,duplicate-logic
   Config: code-audit.config.json with ignoreRules, ignoreTypes, ignoreFiles, ignoreFingerprints
 `);

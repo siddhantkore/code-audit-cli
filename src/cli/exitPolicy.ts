@@ -23,7 +23,8 @@ function failsRiskThreshold(actual: Risk, threshold: Risk): boolean {
 }
 
 export function computeExitCode(result: AuditResult, options: ExitPolicyOptions = {}): number {
-  const hasCustomPolicy = options.failOn !== undefined ||
+  const hasCustomPolicy =
+    options.failOn !== undefined ||
     options.maxIssues !== undefined ||
     options.minScore !== undefined;
 

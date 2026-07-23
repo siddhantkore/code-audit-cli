@@ -62,6 +62,8 @@ Reports are written to `./audit-reports/` by default.
 | Fix prompt | `--fix-prompt` or `--output fix-prompt` | AI-ready grouped remediation prompt |
 | All | `--all` or `--output all` | All file reports with summary console output |
 
+Formats combine (`--json --html`, or `--output json,html,markdown`), and an unknown format name is reported as an error instead of being ignored.
+
 You can combine formats:
 
 ```bash

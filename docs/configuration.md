@@ -30,8 +30,8 @@ code-audit-cli scan . --config ./config/code-audit.json
 
 | Field | Type | Purpose |
 |-------|------|---------|
-| `ignoreRules` | `string[]` | Suppress issue types by name |
-| `ignoreTypes` | `string[]` | Alias for suppressing issue types |
+| `ignoreRules` | `string[]` | Suppress issue types (`side-effect`) or rule ids (`side-effect/console-call`) |
+| `ignoreTypes` | `string[]` | Alias for `ignoreRules` |
 | `ignoreFiles` | `string[]` | Suppress issues in matching paths |
 | `ignoreFingerprints` | `string[]` | Suppress exact findings across runs |
 
@@ -41,9 +41,16 @@ For one-off runs:
 
 ```bash
 code-audit-cli scan . --ignore-rules hardcoded-data,duplicate-logic
+
+# Rule ids work too, when only one rule in a category is unwanted
+code-audit-cli scan . --ignore-rules dead-logic/missing-default
 ```
 
 CLI suppressions are counted in the report summary under `Suppressed`.
+
+## Context Calibration vs Suppression
+
+Before you configure anything, note that findings expected for a file's role are already removed automatically — `console.log` in a CLI entrypoint, mock data in `fixtures/`, complexity in generated code. Those appear in `suppressedIssues` with `suppressedBy: "context"`. Configure suppressions for the findings calibration does not cover; use `--strict` to see what calibration removed.
 
 ## When To Configure
 

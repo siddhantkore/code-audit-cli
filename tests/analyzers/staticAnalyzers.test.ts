@@ -16,7 +16,9 @@ describe('static analyzers', () => {
   it('returns three lines of snippet context by default', () => {
     const source = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n');
 
-    expect(getSnippet(source, 4)).toBe(['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n'));
+    expect(getSnippet(source, 4)).toBe(
+      ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].join('\n')
+    );
   });
 
   /**
@@ -33,11 +35,12 @@ describe('static analyzers', () => {
 
     const issues = analyzeExecutionAwareness(ast, '/project/example.ts', source);
 
-    expect(issues.map(issue => issue.type)).toEqual(expect.arrayContaining([
-      'unused-parameter',
-      'constant-output',
-    ]));
-    expect(issues.find(issue => issue.type === 'unused-parameter')?.description).toContain('userId');
+    expect(issues.map((issue) => issue.type)).toEqual(
+      expect.arrayContaining(['unused-parameter', 'constant-output'])
+    );
+    expect(issues.find((issue) => issue.type === 'unused-parameter')?.description).toContain(
+      'userId'
+    );
   });
 
   /**
@@ -63,22 +66,24 @@ describe('static analyzers', () => {
     const ast = parseOrThrow(source, 'example.js');
 
     const issues = analyzeExecutionAwareness(ast, '/project/example.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
-    expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'constant-output',
-        description: expect.stringContaining("Exported function 'status'"),
-      }),
-      expect.objectContaining({
-        type: 'unused-parameter',
-        description: expect.stringContaining("Function 'normalize'"),
-      }),
-      expect.objectContaining({
-        type: 'unused-parameter',
-        description: expect.stringContaining("Function 'label'"),
-      }),
-    ]));
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'constant-output',
+          description: expect.stringContaining("Exported function 'status'"),
+        }),
+        expect.objectContaining({
+          type: 'unused-parameter',
+          description: expect.stringContaining("Function 'normalize'"),
+        }),
+        expect.objectContaining({
+          type: 'unused-parameter',
+          description: expect.stringContaining("Function 'label'"),
+        }),
+      ])
+    );
     expect(descriptions).toContain('input');
     expect(descriptions).toContain('value');
     expect(descriptions).toContain('text');
@@ -102,18 +107,20 @@ describe('static analyzers', () => {
 
     const issues = analyzeRobustness(ast, '/project/example.js', source);
 
-    expect(issues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'missing-error-handling',
-        severity: 'high',
-        description: expect.stringContaining('Empty catch block'),
-      }),
-      expect.objectContaining({
-        type: 'missing-error-handling',
-        severity: 'medium',
-        description: expect.stringContaining('JSON.parse()'),
-      }),
-    ]));
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'missing-error-handling',
+          severity: 'high',
+          description: expect.stringContaining('Empty catch block'),
+        }),
+        expect.objectContaining({
+          type: 'missing-error-handling',
+          severity: 'medium',
+          description: expect.stringContaining('JSON.parse()'),
+        }),
+      ])
+    );
   });
 
   /**
@@ -139,13 +146,15 @@ describe('static analyzers', () => {
     const ast = parseOrThrow(source, 'io.js');
 
     const issues = analyzeRobustness(ast, '/project/io.js', source);
-    const descriptions = issues.map(issue => issue.description).join('\n');
+    const descriptions = issues.map((issue) => issue.description).join('\n');
 
     expect(descriptions).toContain("fetch()' has no obvious try/catch");
     expect(descriptions).toContain("readFile()' has no obvious try/catch");
     expect(descriptions).toContain('Promise .then() chain has no visible .catch()');
-    expect(issues.filter(issue => issue.line === 3 && issue.snippet?.includes('await fetch("/api");'))).toHaveLength(1);
-    expect(issues.some(issue => issue.snippet?.includes('catch(() => null)'))).toBe(false);
+    expect(
+      issues.filter((issue) => issue.line === 3 && issue.snippet?.includes('await fetch("/api");'))
+    ).toHaveLength(1);
+    expect(issues.some((issue) => issue.snippet?.includes('catch(() => null)'))).toBe(false);
   });
 
   /**
@@ -166,6 +175,6 @@ describe('static analyzers', () => {
 
     const issues = analyzeRobustness(ast, '/project/example.js', source);
 
-    expect(issues.some(issue => issue.description.includes('JSON.parse()'))).toBe(false);
+    expect(issues.some((issue) => issue.description.includes('JSON.parse()'))).toBe(false);
   });
 });

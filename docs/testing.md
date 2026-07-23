@@ -15,8 +15,10 @@ npm run lint
 
 | Path | Purpose |
 |------|---------|
-| `tests/engine/` | Scanner, config, scoring, and engine behavior |
+| `tests/engine/` | Scanner, config, scoring, rules, paths, file context, and calibration |
 | `tests/analyzers/` | Static analyzer behavior from small source snippets |
+| `tests/cli/` | Output-format resolution, numeric options, and exit policy |
+| `tests/reporters/` | CLI, JSON, HTML, SARIF, Markdown, and fix-prompt output |
 | `tests/integration/` | Public `audit()` pipeline behavior |
 | `tests/helpers/` | Shared test helpers for temporary project trees |
 | `tests/README.md` | Contributor-facing test methodology notes |
@@ -65,4 +67,6 @@ Coverage is available through:
 npm run test:coverage
 ```
 
-Coverage is a guide, not the only quality signal. Prefer meaningful behavior tests over line-count chasing.
+Coverage includes the reporters and CLI option handling. They were previously excluded from `collectCoverageFrom`, which is how a broken `--output all` — a run that wrote no report files at all — reached a release unnoticed.
+
+Coverage is a guide, not the only quality signal. Prefer meaningful behavior tests over line-count chasing. In particular, every analyzer change should add a **negative** test: the code that must *not* be reported is what separates an audit tool from a pattern matcher.

@@ -4,11 +4,10 @@ The issue intelligence layer turns raw analyzer findings into review-ready outpu
 
 It handles:
 
-- Confidence calibration
-- Severity adjustment
+- Rule resolution (`ruleId` → impact, recommendation, weight)
+- Context calibration by file role
+- Severity adjustment and confidence calibration
 - Rank assignment
-- Impact text
-- Recommendations
 - Fingerprints
 - Suppressions
 - Issue grouping
@@ -24,31 +23,48 @@ Raw static-analysis findings can be noisy. A useful audit tool should help answe
 - Which files deserve review attention?
 - Why did the score change?
 
+## Rule Identity
+
+Every finding carries a stable `ruleId` such as `side-effect/console-call` or `secret-risk/credential-literal`, in addition to its broader issue `type`. The rule id is what makes precise suppression, per-rule priority, and honest reporting possible: a `TODO` comment and a `window.x = …` assignment are both `side-effect` findings, but they are not the same problem.
+
+Rule ids appear in CLI output, JSON, HTML, and SARIF (`properties.ruleId`), and work anywhere an issue type works. `listRules()` is exported from the package for tooling.
+
 ## Ranking
 
-Each issue receives a `rank` from `0` to `100`. Higher-ranked findings are more important for review.
+Each issue receives a `rank` from `0` to `100`:
 
-Rank considers:
+```text
+rank = severity band floor + band width × (0.55 × confidence + 0.45 × rule weight)
+```
 
-- Issue type
-- Severity
-- Confidence
-- Project context
-- Repetition across files
+Severity owns the band — `high` = 62–100, `medium` = 34–61, `low` = 5–33 — so **a low-severity finding can never outrank a high-severity one**, no matter how confident the analyzer is or how often the pattern repeats. Group rank adds a volume bonus for repeated findings but is clamped to the group's severity ceiling.
 
-## False-Positive Calibration
+This is deliberate. When rank was fixed per issue category, a file full of `console.log` calls could fill the "Critical Fix First" list ahead of missing tests and leaked credentials.
 
-The intelligence layer can downgrade findings when context suggests lower risk.
+## Context Calibration
+
+Analyzers are mechanical: they report what the AST contains. This layer decides whether that pattern is a problem *in this file*, using the file's role (`test`, `fixture`, `cli`, `script`, `config`, `ui`, `app`) plus flags for generated code, declaration files, and logging modules.
 
 Examples:
 
-- Small config-like arrays such as image formats can be downgraded from hardcoded data risk.
-- Repeated JSX chart scaffolding can be treated as lower-risk duplicate UI structure.
-- Shared request wrappers lower confidence for some missing error handling findings.
+- `console.*` in a CLI entrypoint, script, logger, or reporter is the feature, not a defect — dropped.
+- Literal sample data inside `fixtures/`, `mocks/`, or test files is the point of the file — dropped.
+- Complexity, duplication, and unused parameters inside generated or vendored code — dropped.
+- Everything except secrets inside `.d.ts` declaration files — dropped.
+- Missing test coverage on config, script, and CLI entrypoints — downgraded to low.
+- Small config-like arrays such as image formats — downgraded from hardcoded data risk.
+- Repeated JSX chart scaffolding — treated as lower-risk duplicate UI structure.
+- Shared request wrappers — lower confidence for some missing error handling findings.
+
+Dropped findings are **not** deleted: they appear in `suppressedIssues` with `suppressedBy: "context"` and a `calibrationReason`, and the CLI prints how many were calibrated away. Run with `--strict` to report everything without calibration.
+
+## Fingerprints
+
+Each finding has a `fingerprint` derived from its rule id, relative path, and the offending code — not its line number. Suppressions and code-scanning alerts therefore survive edits elsewhere in the file. SARIF exports the same value as `partialFingerprints.codeAuditFingerprint`.
 
 ## Grouping
 
-Groups collapse repeated findings into actionable summaries:
+Groups collapse repeated findings of the same rule within the same directory into actionable summaries:
 
 ```text
 Missing Error Handling (4 occurrences)

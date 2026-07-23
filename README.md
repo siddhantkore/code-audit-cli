@@ -31,6 +31,12 @@ AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* 
 
 `code-audit-cli` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
 
+It is built to stay usable on real projects, not just to match patterns:
+
+- **Findings are calibrated by file role.** `console.log` in a CLI entrypoint, sample data in `fixtures/`, and complexity in generated code are not defects — they are reported as calibrated-away, not as work. Use `--strict` to see everything.
+- **Priority respects severity.** A repeated low-severity finding can never outrank a leaked credential or a missing test, however often it appears.
+- **The score responds to your work.** Sub-scores are based on issue density, so fixing findings always moves the number and large projects are not penalised for their size.
+
 ---
 
 ## Install
@@ -85,8 +91,8 @@ code-audit-cli scan . --ignore "fixtures,mocks"
 
 ### Suppress known/accepted findings
 ```bash
-# One-off CLI suppression
-code-audit-cli scan . --ignore-rules hardcoded-data,duplicate-logic
+# One-off CLI suppression (issue type or a single rule id)
+code-audit-cli scan . --ignore-rules hardcoded-data,side-effect/console-call
 
 # Inline suppression
 // code-audit-ignore-next-line: hardcoded-data
@@ -121,6 +127,8 @@ code-audit-cli scan ./src/userService.ts
 | `--markdown` | Standalone Markdown report |
 | `--fix-prompt` | AI-ready Markdown fix prompt |
 | `--all`  | JSON, HTML, SARIF, Markdown, and fix-prompt reports with summary console output |
+
+Formats combine: `--json --html` or `--output json,html,markdown`.
 
 Reports are written to `./audit-reports/` by default (`--output-dir` to change).
 

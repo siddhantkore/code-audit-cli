@@ -46,6 +46,7 @@ function result(overrides: Partial<AuditResult> = {}): AuditResult {
       sourceFiles: 2,
       suppressedIssues: 0,
     },
+    notes: [],
     recommendations: [],
     ...overrides,
   };

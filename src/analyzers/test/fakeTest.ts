@@ -7,9 +7,7 @@ import { ParsedAST, getSnippet } from '../../engine/parser';
 
 const TEST_FUNCTIONS = new Set(['it', 'test', 'specify']);
 const DESCRIBE_FUNCTIONS = new Set(['describe', 'context']);
-const ASSERTION_CALLEE_ROOTS = new Set([
-  'expect', 'assert', 'should', 'chai', 'sinon',
-]);
+const ASSERTION_CALLEE_ROOTS = new Set(['expect', 'assert', 'should', 'chai', 'sinon']);
 
 function isAssertionCall(node: t.CallExpression): boolean {
   if (t.isIdentifier(node.callee)) {
@@ -39,8 +37,12 @@ function isTrivialAssertion(node: t.CallExpression): { trivial: boolean; reason:
   const arg = node.arguments[0];
 
   // expect(true), expect(1), expect(null), expect("string"), expect(false)
-  if (t.isBooleanLiteral(arg) || t.isNumericLiteral(arg) ||
-      t.isNullLiteral(arg) || t.isStringLiteral(arg)) {
+  if (
+    t.isBooleanLiteral(arg) ||
+    t.isNumericLiteral(arg) ||
+    t.isNullLiteral(arg) ||
+    t.isStringLiteral(arg)
+  ) {
     return {
       trivial: true,
       reason: `expect() called with a literal value — assertion doesn't test real behaviour.`,
@@ -59,8 +61,8 @@ function countAssertions(fnPath: any): number {
       // also count assert.xxx(...)
       if (t.isMemberExpression((innerPath.node as t.CallExpression).callee)) {
         const callee = (innerPath.node as t.CallExpression).callee as t.MemberExpression;
-        if (t.isIdentifier(callee.object) &&
-            ASSERTION_CALLEE_ROOTS.has(callee.object.name)) count++;
+        if (t.isIdentifier(callee.object) && ASSERTION_CALLEE_ROOTS.has(callee.object.name))
+          count++;
       }
     },
   });
@@ -84,21 +86,25 @@ function isBareExpect(nodePath: any): boolean {
   return !nodePath.parentPath?.isMemberExpression();
 }
 
-function isTypeofAssertion(subject: t.Node | null | undefined, matcher: t.Node | null | undefined): boolean {
+function isTypeofAssertion(
+  subject: t.Node | null | undefined,
+  matcher: t.Node | null | undefined
+): boolean {
   if (t.isUnaryExpression(subject) && subject.operator === 'typeof') return true;
-  if (t.isBinaryExpression(subject) &&
-      (t.isUnaryExpression(subject.left) && subject.left.operator === 'typeof' ||
-       t.isUnaryExpression(subject.right) && subject.right.operator === 'typeof')) {
+  if (
+    t.isBinaryExpression(subject) &&
+    ((t.isUnaryExpression(subject.left) && subject.left.operator === 'typeof') ||
+      (t.isUnaryExpression(subject.right) && subject.right.operator === 'typeof'))
+  ) {
     return true;
   }
-  return t.isStringLiteral(matcher) && ['string', 'number', 'boolean', 'object', 'function', 'undefined'].includes(matcher.value);
+  return (
+    t.isStringLiteral(matcher) &&
+    ['string', 'number', 'boolean', 'object', 'function', 'undefined'].includes(matcher.value)
+  );
 }
 
-export function analyzeFakeTests(
-  ast: ParsedAST,
-  filePath: string,
-  source: string,
-): Issue[] {
+export function analyzeFakeTests(ast: ParsedAST, filePath: string, source: string): Issue[] {
   const issues: Issue[] = [];
   let previousAssertion: { text: string; line: number } | null = null;
 
@@ -120,6 +126,7 @@ export function analyzeFakeTests(
           if (!callback && node.arguments.length === 1 && t.isStringLiteral(node.arguments[0])) {
             issues.push({
               type: 'empty-test',
+              ruleId: 'empty-test/pending',
               severity: 'medium',
               file: filePath,
               line,
@@ -139,6 +146,7 @@ export function analyzeFakeTests(
             if (t.isBlockStatement(body) && body.body.length === 0) {
               issues.push({
                 type: 'empty-test',
+                ruleId: 'empty-test/empty-body',
                 severity: 'high',
                 file: filePath,
                 line,
@@ -154,6 +162,7 @@ export function analyzeFakeTests(
             if (assertionCount === 0) {
               issues.push({
                 type: 'no-assertion',
+                ruleId: 'no-assertion/missing-assertion',
                 severity: 'high',
                 file: filePath,
                 line,
@@ -174,6 +183,7 @@ export function analyzeFakeTests(
               const line = node.loc?.start.line ?? 0;
               issues.push({
                 type: 'weak-assertion',
+                ruleId: 'weak-assertion/empty-suite',
                 severity: 'low',
                 file: filePath,
                 line,
@@ -189,10 +199,12 @@ export function analyzeFakeTests(
         if (isBareExpect(nodePath)) {
           issues.push({
             type: 'weak-assertion',
+            ruleId: 'weak-assertion/no-matcher',
             severity: 'medium',
             file: filePath,
             line: node.loc?.start.line ?? 0,
-            description: 'expect(value) has no matcher; add a specific .toBe/.toEqual/.toThrow-style assertion.',
+            description:
+              'expect(value) has no matcher; add a specific .toBe/.toEqual/.toThrow-style assertion.',
             confidence: 0.92,
             snippet: getSnippet(source, node.loc?.start.line ?? 0),
           });
@@ -202,11 +214,12 @@ export function analyzeFakeTests(
         if (trivial) {
           issues.push({
             type: 'weak-assertion',
+            ruleId: 'weak-assertion/literal-expect',
             severity: 'medium',
             file: filePath,
             line: node.loc?.start.line ?? 0,
             description: reason,
-            confidence: 0.90,
+            confidence: 0.9,
             snippet: getSnippet(source, node.loc?.start.line ?? 0),
           });
         }
@@ -217,6 +230,7 @@ export function analyzeFakeTests(
           if (t.isBooleanLiteral(arg) && arg.value === true) {
             issues.push({
               type: 'fake-test',
+              ruleId: 'fake-test/assert-true',
               severity: 'high',
               file: filePath,
               line: node.loc?.start.line ?? 0,
@@ -231,10 +245,13 @@ export function analyzeFakeTests(
             if (operator === '===' || operator === '==' || operator === '!==') {
               const bothLiterals =
                 (t.isStringLiteral(left) || t.isNumericLiteral(left) || t.isBooleanLiteral(left)) &&
-                (t.isStringLiteral(right) || t.isNumericLiteral(right) || t.isBooleanLiteral(right));
+                (t.isStringLiteral(right) ||
+                  t.isNumericLiteral(right) ||
+                  t.isBooleanLiteral(right));
               if (bothLiterals) {
                 issues.push({
                   type: 'fake-test',
+                  ruleId: 'fake-test/literal-comparison',
                   severity: 'high',
                   file: filePath,
                   line: node.loc?.start.line ?? 0,
@@ -262,20 +279,27 @@ export function analyzeFakeTests(
               if (isTypeofAssertion(subject, matcher)) {
                 issues.push({
                   type: 'weak-assertion',
+                  ruleId: 'weak-assertion/typeof-only',
                   severity: 'low',
                   file: filePath,
                   line: node.loc?.start.line ?? 0,
-                  description: 'Assertion only checks typeof; add a behavior or value assertion for the unit under test.',
+                  description:
+                    'Assertion only checks typeof; add a behavior or value assertion for the unit under test.',
                   confidence: 0.72,
                   snippet: getSnippet(source, node.loc?.start.line ?? 0),
                 });
               }
 
               // toBe(true) on a literal subject
-              if (t.isBooleanLiteral(matcher) && matcher.value === true &&
-                  t.isBooleanLiteral(subject) && subject.value === true) {
+              if (
+                t.isBooleanLiteral(matcher) &&
+                matcher.value === true &&
+                t.isBooleanLiteral(subject) &&
+                subject.value === true
+              ) {
                 issues.push({
                   type: 'fake-test',
+                  ruleId: 'fake-test/expect-true',
                   severity: 'high',
                   file: filePath,
                   line: node.loc?.start.line ?? 0,
@@ -286,10 +310,14 @@ export function analyzeFakeTests(
               }
 
               // toBe(number) on same literal number
-              if (t.isNumericLiteral(matcher) && t.isNumericLiteral(subject) &&
-                  matcher.value === subject.value) {
+              if (
+                t.isNumericLiteral(matcher) &&
+                t.isNumericLiteral(subject) &&
+                matcher.value === subject.value
+              ) {
                 issues.push({
                   type: 'fake-test',
+                  ruleId: 'fake-test/same-literal',
                   severity: 'high',
                   file: filePath,
                   line: node.loc?.start.line ?? 0,
@@ -309,10 +337,12 @@ export function analyzeFakeTests(
               if (previousAssertion?.text === text && previousAssertion.line + 1 === line) {
                 issues.push({
                   type: 'weak-assertion',
+                  ruleId: 'weak-assertion/duplicate-assertion',
                   severity: 'low',
                   file: filePath,
                   line,
-                  description: 'Identical consecutive assertion detected; verify this is not copy-pasted test logic.',
+                  description:
+                    'Identical consecutive assertion detected; verify this is not copy-pasted test logic.',
                   confidence: 0.84,
                   snippet: getSnippet(source, line),
                 });
@@ -332,7 +362,7 @@ export function analyzeFakeTests(
 
 function dedup(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
-  return issues.filter(i => {
+  return issues.filter((i) => {
     const key = `${i.type}:${i.line}`;
     if (seen.has(key)) return false;
     seen.add(key);

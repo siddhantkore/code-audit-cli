@@ -34,10 +34,13 @@ npm run dev -- scan ./path-to-project
 Before opening a pull request, run:
 
 ```bash
+npm run format
 npm run lint
 npm test
 npm run build
 ```
+
+We use [Prettier](https://prettier.io/) for code formatting. Run `npm run format` before committing, or set up your editor to format on save.
 
 To inspect coverage locally, run:
 

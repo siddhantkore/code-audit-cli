@@ -11,11 +11,13 @@
     "build": "tsc",
     "dev": "ts-node src/cli/index.ts",
     "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\"",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage --runInBand",
-    "prepublishOnly": "npm run lint && npm test && npm run build",
-    "preflight": "npm run lint && npm test && npm run build",
+    "prepublishOnly": "npm run format:check && npm run lint && npm test && npm run build",
+    "preflight": "npm run format:check && npm run lint && npm test && npm run build",
     "docs": "npx docsify-cli serve docs",
     "clean": "rm -rf dist",
     "prepare": "husky"
@@ -37,6 +39,7 @@
     "QUICKSTART.md",
     "LICENSE",
     "CONTRIBUTING.md",
+    ".prettierrc",
     "docs"
   ],
   "repository": {
@@ -70,8 +73,10 @@
     "@typescript-eslint/eslint-plugin": "^8.59.2",
     "@typescript-eslint/parser": "^8.59.2",
     "eslint": "^10.3.0",
+    "eslint-config-prettier": "^10.1.1",
     "husky": "^9.1.7",
     "jest": "^30.3.0",
+    "prettier": "^3.5.3",
     "ts-jest": "^29.4.9",
     "ts-node": "^10.9.2",
     "typescript": "^5.4.0"

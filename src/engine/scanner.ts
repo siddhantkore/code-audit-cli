@@ -4,9 +4,19 @@ import * as path from 'path';
 const SOURCE_EXTENSIONS = new Set(['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs']);
 
 const DEFAULT_IGNORE_DIRS = new Set([
-  'node_modules', '.git', 'dist', 'build', 'coverage',
-  '.next', '.nuxt', 'out', '.cache', 'vendor', 'public',
-  '.turbo', '.vercel',
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  'coverage',
+  '.next',
+  '.nuxt',
+  'out',
+  '.cache',
+  'vendor',
+  'public',
+  '.turbo',
+  '.vercel',
 ]);
 
 const TEST_PATTERN = /\.(test|spec)\.[jt]sx?$|__tests__[\\/]/;
@@ -21,10 +31,7 @@ export interface ScannedFile {
 /**
  * Recursively walk a directory and return all JS/TS source files.
  */
-export function scanDirectory(
-  dirPath: string,
-  extraIgnore: string[] = [],
-): ScannedFile[] {
+export function scanDirectory(dirPath: string, extraIgnore: string[] = []): ScannedFile[] {
   const resolved = path.resolve(dirPath);
 
   if (!fs.existsSync(resolved)) {
@@ -38,12 +45,14 @@ export function scanDirectory(
     if (!SOURCE_EXTENSIONS.has(ext)) {
       throw new Error(`File type not supported: ${ext}`);
     }
-    return [{
-      absolutePath: resolved,
-      relativePath: path.basename(resolved),
-      isTest: TEST_PATTERN.test(resolved),
-      extension: ext,
-    }];
+    return [
+      {
+        absolutePath: resolved,
+        relativePath: path.basename(resolved),
+        isTest: TEST_PATTERN.test(resolved),
+        extension: ext,
+      },
+    ];
   }
 
   const ignoreDirs = new Set([...DEFAULT_IGNORE_DIRS, ...extraIgnore]);
@@ -86,7 +95,7 @@ export function scanDirectory(
 
 /** Count non-blank lines in a string */
 export function countLines(source: string): number {
-  return source.split('\n').filter(l => l.trim().length > 0).length;
+  return source.split('\n').filter((l) => l.trim().length > 0).length;
 }
 
 /** Safely read a file, returning null on error */
