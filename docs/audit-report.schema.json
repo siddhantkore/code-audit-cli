@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://siddhantkore.github.io/code-audit-cli/audit-report.schema.json",
+  "title": "code-audit JSON report",
+  "type": "object",
+  "required": ["score", "risk", "timestamp", "project", "subScores", "metrics", "summary", "issues", "recommendations"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "risk": { "enum": ["low", "medium", "high"] },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "project": { "type": "string" },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "subScores": {
+      "type": "object",
+      "required": ["dataIntegrity", "testReliability", "logicRobustness", "sideEffectSafety"],
+      "properties": {
+        "dataIntegrity": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "testReliability": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "logicRobustness": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "sideEffectSafety": { "type": "integer", "minimum": 0, "maximum": 100 }
+      },
+      "additionalProperties": false
+    },
+    "scoreExplanation": { "type": "object" },
+    "metrics": {
+      "type": "object",
+      "required": ["totalLinesOfCode", "filesWithIssues", "sourceFilesWithoutTests", "dependencyEdges", "duplicateBlocks"],
+      "properties": {
+        "totalLinesOfCode": { "type": "integer", "minimum": 0 },
+        "filesWithIssues": { "type": "integer", "minimum": 0 },
+        "sourceFilesWithoutTests": { "type": "integer", "minimum": 0 },
+        "dependencyEdges": { "type": "integer", "minimum": 0 },
+        "duplicateBlocks": { "type": "integer", "minimum": 0 },
+        "externalTestFiles": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "required": ["totalFiles", "totalIssues", "highSeverity", "mediumSeverity", "lowSeverity", "testFiles", "sourceFiles", "suppressedIssues"],
+      "properties": {
+        "totalFiles": { "type": "integer", "minimum": 0 },
+        "totalIssues": { "type": "integer", "minimum": 0 },
+        "highSeverity": { "type": "integer", "minimum": 0 },
+        "mediumSeverity": { "type": "integer", "minimum": 0 },
+        "lowSeverity": { "type": "integer", "minimum": 0 },
+        "testFiles": { "type": "integer", "minimum": 0 },
+        "sourceFiles": { "type": "integer", "minimum": 0 },
+        "suppressedIssues": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "hotspots": { "type": "array", "items": { "type": "object" } },
+    "issueGroups": { "type": "array", "items": { "type": "object" } },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "severity", "file", "line", "description", "confidence"],
+        "properties": {
+          "type": { "type": "string" },
+          "ruleId": { "type": ["string", "null"] },
+          "severity": { "enum": ["low", "medium", "high"] },
+          "rank": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "description": { "type": "string" },
+          "impact": { "type": "string" },
+          "recommendation": { "type": "string" },
+          "confidenceReason": { "type": "string" },
+          "fingerprint": { "type": "string" },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "suppressedIssues": { "type": "array", "items": { "type": "object" } },
+    "recommendations": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

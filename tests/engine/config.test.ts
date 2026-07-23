@@ -9,12 +9,15 @@ describe('config loader', () => {
   it('loads code-audit.config.json from the scanned project root', () => {
     const project = createTempProject();
     try {
-      project.write('code-audit.config.json', JSON.stringify({
-        ignoreRules: ['duplicate-logic'],
-        ignoreTypes: ['missing-test-coverage'],
-        ignoreFiles: ['fixtures/*'],
-        ignoreFingerprints: ['abc123'],
-      }));
+      project.write(
+        'code-audit.config.json',
+        JSON.stringify({
+          ignoreRules: ['duplicate-logic'],
+          ignoreTypes: ['missing-test-coverage'],
+          ignoreFiles: ['fixtures/*'],
+          ignoreFingerprints: ['abc123'],
+        })
+      );
 
       expect(loadAuditConfig(project.root)).toEqual({
         ignoreRules: ['duplicate-logic'],
@@ -34,9 +37,12 @@ describe('config loader', () => {
   it('loads an explicit config path and returns empty config for invalid JSON', () => {
     const project = createTempProject();
     try {
-      const configPath = project.write('config/custom.json', JSON.stringify({
-        ignoreRules: ['hardcoded-data'],
-      }));
+      const configPath = project.write(
+        'config/custom.json',
+        JSON.stringify({
+          ignoreRules: ['hardcoded-data'],
+        })
+      );
       const invalidPath = project.write('config/broken.json', '{not-json');
 
       expect(loadAuditConfig(project.root, configPath)).toEqual({

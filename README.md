@@ -31,6 +31,12 @@ AI coding tools (Copilot, ChatGPT, Claude) frequently produce code that *looks* 
 
 `code-audit-cli` scans your project statically (no AI, fully offline) and gives you a **Trust Score** plus a detailed report.
 
+It is built to stay usable on real projects, not just to match patterns:
+
+- **Findings are calibrated by file role.** `console.log` in a CLI entrypoint, sample data in `fixtures/`, and complexity in generated code are not defects — they are reported as calibrated-away, not as work. Use `--strict` to see everything.
+- **Priority respects severity.** A repeated low-severity finding can never outrank a leaked credential or a missing test, however often it appears.
+- **The score responds to your work.** Sub-scores are based on issue density, so fixing findings always moves the number and large projects are not penalised for their size.
+
 ---
 
 ## Install
@@ -68,6 +74,11 @@ code-audit-cli scan ./my-project --html
 code-audit-cli scan ./my-project --all
 ```
 
+### AI-ready fix prompt
+```bash
+code-audit-cli scan ./my-project --fix-prompt
+```
+
 ### Custom output directory
 ```bash
 code-audit-cli scan ./src --all --output-dir ./reports
@@ -80,8 +91,8 @@ code-audit-cli scan . --ignore "fixtures,mocks"
 
 ### Suppress known/accepted findings
 ```bash
-# One-off CLI suppression
-code-audit-cli scan . --ignore-rules hardcoded-data,duplicate-logic
+# One-off CLI suppression (issue type or a single rule id)
+code-audit-cli scan . --ignore-rules hardcoded-data,side-effect/console-call
 
 # Inline suppression
 // code-audit-ignore-next-line: hardcoded-data
@@ -109,10 +120,15 @@ code-audit-cli scan ./src/userService.ts
 
 | Flag | Description |
 |------|-------------|
-| *(default)* | Rich CLI report with colors |
+| *(default)* | Concise CLI summary with top findings |
 | `--json` | Machine-readable JSON file |
 | `--html` | Self-contained HTML dashboard |
-| `--all`  | All three formats |
+| `--output sarif` | SARIF code scanning report |
+| `--markdown` | Standalone Markdown report |
+| `--fix-prompt` | AI-ready Markdown fix prompt |
+| `--all`  | JSON, HTML, SARIF, Markdown, and fix-prompt reports with summary console output |
+
+Formats combine: `--json --html` or `--output json,html,markdown`.
 
 Reports are written to `./audit-reports/` by default (`--output-dir` to change).
 
@@ -127,177 +143,38 @@ The docs are organized as a Docsify site and can also be read directly as Markdo
 ```bash
 npx docsify-cli serve docs
 ```
+OR
 
----
-
-## Example Output
-
-```
-════════════════════ CODE AUDIT REPORT ═════════════════════
-  Project  : /my-project
-  Files    : 12 (9 source, 3 test)
-
-─────────────────────── TRUST SCORE ────────────────────────
-
-  62/100  ███████████████████░░░░░░░░░░░  MEDIUM RISK
-
-──────────────────────── SUB-SCORES ────────────────────────
-
-  Data Integrity       █████████░░░░░░░░░░░  45
-  Test Reliability     █████████░░░░░░░░░░░  46
-  Logic Robustness     ██████████████████░░  89
-  Side-Effect Safety   █████████████████░░░  85
-
-Issues:
-  1.  HIGH   src/userService.js:4  (90% confidence)
-     hardcoded-data  →  Function returns a hardcoded array with 3 literal items
-
-  2.  HIGH   tests/auth.test.js:12  (99% confidence)
-     fake-test  →  expect(true).toBe(true) — trivially true assertion
-```
+```bash
+npm run docs
+``` 
 
 ---
 
 ## What It Detects
 
-The CLI report is impact-prioritized by default. Repeated findings are grouped into fix-first sections, hotspots, and score deductions so the report acts as a review queue instead of a raw warning dump.
+- Hardcoded or placeholder data
+- Dead logic and constant conditions
+- Weak or fake tests
+- Missing test coverage for source surfaces
+- High complexity and missing error handling
+- Secrets, risky config, duplicate logic, and dependency risks
 
-### Static Analysis
-| Issue Type | Description |
-|------------|-------------|
-| `hardcoded-data` | Functions/variables that always return literal values |
-| `hallucination-pattern` | Synthetic data: user1/user2, test@example.com, [1,2,3,4,5] |
-| `dead-logic` | `if(true)`, `if(false)`, unreachable code after `return` |
-| `constant-condition` | Ternaries/loops with constant boolean conditions |
-| `side-effect` | Global state mutation, `window.*` writes, `eval()` |
-| `high-complexity` | Branch-heavy functions and deep nesting |
-| `missing-error-handling` | Unguarded JSON parsing, I/O, network, and database calls |
-| `unguarded-input` | Function parameters used with risky string/array methods without guards |
-| `secret-risk` | Hardcoded credentials and injection-prone query construction |
-| `dependency-risk` | Circular dependencies and high import fan-in |
-| `duplicate-logic` | Repeated source blocks across files |
-| `unused-parameter` | Function inputs that are accepted but never used |
-| `constant-output` | Exported functions whose observed return paths are constant |
-
-### Test Analysis
-| Issue Type | Description |
-|------------|-------------|
-| `fake-test` | `assert(true)`, `expect(true).toBe(true)` |
-| `no-assertion` | Test body with no assertion calls |
-| `empty-test` | Completely empty `it()`/`test()` blocks |
-| `weak-assertion` | `expect()` called with a literal value |
-| `missing-test-coverage` | Exported modules or multi-function files without nearby/importing tests |
-
----
+Supported inputs: JavaScript, TypeScript, JSX, TSX, single files, and directories.
 
 ## Trust Score
 
-Scores range from **0–100** across four dimensions:
+Scores range from `0` to `100` across Data Integrity, Test Reliability, Logic Robustness, and Side-Effect Safety.
 
-| Sub-Score | Weight | What it measures |
-|-----------|--------|-----------------|
-| Data Integrity | 30% | How real/dynamic the data appears |
-| Test Reliability | 30% | How trustworthy the tests are |
-| Logic Robustness | 25% | How robust branches and conditions are |
-| Side-Effect Safety | 15% | How free of hidden mutations the code is |
+Risk levels: Low >= 75, Medium >= 45, High < 45.
 
-**Risk levels:** Low ≥ 75 · Medium ≥ 45 · High < 45
+Default exit codes still follow risk level. CI can override with `--fail-on`, `--max-issues`, and `--min-score`.
 
-### Exit Codes
-- `0` — Low risk (score ≥ 75)
-- `1` — Medium risk (score 45–74)
-- `2` — High risk (score < 45)
+## More Usage
 
----
+For practical examples, CI gates, suppression examples, and report details, read [QUICKSTART.md](QUICKSTART.md).
 
-## Supported Languages
-
-- JavaScript (`.js`, `.mjs`, `.cjs`)
-- TypeScript (`.ts`)
-- JSX / React (`.jsx`, `.tsx`)
-
----
-
-## Programmatic API
-
-```typescript
-import { audit } from 'code-audit-cli';
-
-const result = await audit({
-  path: './src',
-  ignore: ['fixtures'],
-});
-
-console.log(result.score);       // 0-100
-console.log(result.risk);        // 'low' | 'medium' | 'high'
-console.log(result.issues);      // Issue[]
-console.log(result.subScores);   // { dataIntegrity, testReliability, ... }
-console.log(result.recommendations); // string[]
-```
-
----
-
-## JSON Report Structure
-
-```json
-{
-  "score": 62,
-  "risk": "medium",
-  "timestamp": "2026-01-01T00:00:00.000Z",
-  "project": "/path/to/project",
-  "subScores": {
-    "dataIntegrity": 45,
-    "testReliability": 46,
-    "logicRobustness": 89,
-    "sideEffectSafety": 85
-  },
-  "metrics": {
-    "totalLinesOfCode": 3628,
-    "filesWithIssues": 32,
-    "sourceFilesWithoutTests": 25,
-    "dependencyEdges": 67,
-    "duplicateBlocks": 8
-  },
-  "summary": {
-    "totalFiles": 2,
-    "totalIssues": 24,
-    "highSeverity": 13,
-    "mediumSeverity": 11,
-    "lowSeverity": 0
-  },
-  "issueGroups": [
-    {
-      "title": "Missing Error Handling (4 occurrences)",
-      "rank": 84,
-      "impact": "Malformed input, network failures, or database errors can become crashes...",
-      "recommendation": "Add try/catch, .catch(), error boundaries..."
-    }
-  ],
-  "hotspots": [
-    {
-      "file": "src/controllers/dashboardController.js",
-      "rank": 100,
-      "issueCount": 23,
-      "reasons": ["High Complexity Hot Paths", "Hardcoded or Mock Data"]
-    }
-  ],
-  "issues": [
-    {
-      "type": "hardcoded-data",
-      "severity": "high",
-      "rank": 58,
-      "file": "src/userService.js",
-      "line": 4,
-      "description": "Function returns a hardcoded array with 3 literal items",
-      "impact": "Hardcoded domain records and static return values can make generated applications look complete without real data flow.",
-      "confidence": 0.9
-    }
-  ],
-  "recommendations": [...]
-}
-```
-
----
+Detailed docs live in [docs/](docs/README.md).
 
 ## Limitations
 

@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check for vulnerabilities
+        run: npm audit
+
       - name: Lint
         run: npm run lint
 
@@ -61,17 +64,19 @@ jobs:
 
       - name: Display Audit Summary
         run: |
-          if [ -f audit-reports/audit.json ]; then
+          REPORT=$(ls -t audit-reports/audit-report-*.json 2>/dev/null | head -1)
+          if [ -n "$REPORT" ]; then
             echo "### Code Audit Results" >> $GITHUB_STEP_SUMMARY
             echo '```json' >> $GITHUB_STEP_SUMMARY
-            cat audit-reports/audit.json | jq '{score, risk, summary}' >> $GITHUB_STEP_SUMMARY
+            cat "$REPORT" | jq '{score, risk, summary}' >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Fail on high risk
         run: |
-          if [ -f audit-reports/audit.json ]; then
-            RISK=$(cat audit-reports/audit.json | jq -r '.risk')
+          REPORT=$(ls -t audit-reports/audit-report-*.json 2>/dev/null | head -1)
+          if [ -n "$REPORT" ]; then
+            RISK=$(cat "$REPORT" | jq -r '.risk')
             if [ "$RISK" = "high" ]; then
               echo "Code Audit found HIGH risk issues. Trust Score below 45."
               exit 2

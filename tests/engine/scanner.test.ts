@@ -18,11 +18,11 @@ describe('scanner engine', () => {
       project.write('fixtures/mock.ts', 'export const mock = true;\n');
 
       const files = scanDirectory(project.root, ['fixtures']);
-      const relativePaths = files.map(file => file.relativePath).sort();
+      const relativePaths = files.map((file) => file.relativePath).sort();
 
       expect(relativePaths).toEqual(['src/index.test.ts', 'src/index.ts'].sort());
-      expect(files.find(file => file.relativePath === 'src/index.test.ts')?.isTest).toBe(true);
-      expect(files.find(file => file.relativePath === 'src/index.ts')?.isTest).toBe(false);
+      expect(files.find((file) => file.relativePath === 'src/index.test.ts')?.isTest).toBe(true);
+      expect(files.find((file) => file.relativePath === 'src/index.ts')?.isTest).toBe(false);
     } finally {
       project.cleanup();
     }
@@ -38,12 +38,14 @@ describe('scanner engine', () => {
       const sourcePath = project.write('service.js', 'module.exports = 1;\n');
       const unsupportedPath = project.write('notes.txt', 'not source\n');
 
-      expect(scanDirectory(sourcePath)).toEqual([{
-        absolutePath: path.resolve(sourcePath),
-        relativePath: 'service.js',
-        isTest: false,
-        extension: '.js',
-      }]);
+      expect(scanDirectory(sourcePath)).toEqual([
+        {
+          absolutePath: path.resolve(sourcePath),
+          relativePath: 'service.js',
+          isTest: false,
+          extension: '.js',
+        },
+      ]);
       expect(() => scanDirectory(unsupportedPath)).toThrow('File type not supported');
     } finally {
       project.cleanup();

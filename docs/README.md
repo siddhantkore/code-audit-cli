@@ -1,6 +1,6 @@
-# code-audit Documentation
+# code-audit-cli Documentation
 
-`code-audit` is a fully offline CLI tool that scans JavaScript, TypeScript, JSX, and TSX projects for AI-generated-code risk patterns. It does not modify source files. It produces a trust score, grouped issue priorities, hotspots, and CLI/JSON/HTML reports.
+`code-audit-cli` is a fully offline CLI tool that scans JavaScript, TypeScript, JSX, and TSX projects for AI-generated-code risk patterns. It does not modify source files. It produces a trust score, grouped issue priorities, hotspots, and CLI/JSON/HTML/SARIF/Markdown/fix-prompt reports.
 
 This documentation is organized as a Docsify site. You can read the Markdown files directly in the `docs/` directory or serve them with any static server.
 
@@ -42,6 +42,9 @@ Supported outputs:
 - CLI report
 - JSON report
 - HTML report
+- SARIF report
+- Markdown report
+- Fix prompt report
 
 Not in scope:
 

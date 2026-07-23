@@ -1,22 +1,32 @@
 import traverse from '@babel/traverse';
 import * as t from '@babel/types';
 import { Issue } from '../../types';
-import { ParsedAST, getSnippet } from '../../engine/parser';
+import { ParsedAST, getSnippet, sourceLines } from '../../engine/parser';
+
+/** Threshold for "this function does too much", measured in own (non-nested) lines. */
+const LONG_FUNCTION_LINES = 60;
 
 interface FunctionFrame {
   name: string;
   line: number;
+  endLine: number;
+  paramCount: number;
   complexity: number;
   maxDepth: number;
   currentDepth: number;
+  /** Non-blank lines belonging to functions declared inside this one. */
+  nestedLines: number;
 }
 
 function getFunctionName(nodePath: any): string {
   const node = nodePath.node;
   if (t.isFunctionDeclaration(node) && node.id) return node.id.name;
-  if ((t.isObjectMethod(node) || t.isClassMethod(node)) && t.isIdentifier(node.key)) return node.key.name;
-  if (t.isVariableDeclarator(nodePath.parent) && t.isIdentifier(nodePath.parent.id)) return nodePath.parent.id.name;
-  if (t.isObjectProperty(nodePath.parent) && t.isIdentifier(nodePath.parent.key)) return nodePath.parent.key.name;
+  if ((t.isObjectMethod(node) || t.isClassMethod(node)) && t.isIdentifier(node.key))
+    return node.key.name;
+  if (t.isVariableDeclarator(nodePath.parent) && t.isIdentifier(nodePath.parent.id))
+    return nodePath.parent.id.name;
+  if (t.isObjectProperty(nodePath.parent) && t.isIdentifier(nodePath.parent.key))
+    return nodePath.parent.key.name;
   return 'anonymous';
 }
 
@@ -54,8 +64,17 @@ function usesParamUnsafely(nodePath: any, paramNames: Set<string>): string | nul
       if (!t.isIdentifier(node.property)) return;
 
       const riskyProps = new Set([
-        'trim', 'toLowerCase', 'toUpperCase', 'map', 'filter', 'reduce',
-        'forEach', 'split', 'length', 'replace', 'includes',
+        'trim',
+        'toLowerCase',
+        'toUpperCase',
+        'map',
+        'filter',
+        'reduce',
+        'forEach',
+        'split',
+        'length',
+        'replace',
+        'includes',
       ]);
 
       if (riskyProps.has(node.property.name)) {
@@ -67,11 +86,7 @@ function usesParamUnsafely(nodePath: any, paramNames: Set<string>): string | nul
   return unsafe;
 }
 
-export function analyzeComplexity(
-  ast: ParsedAST,
-  filePath: string,
-  source: string,
-): Issue[] {
+export function analyzeComplexity(ast: ParsedAST, filePath: string, source: string): Issue[] {
   const issues: Issue[] = [];
   const stack: FunctionFrame[] = [];
 
@@ -101,9 +116,12 @@ export function analyzeComplexity(
           stack.push({
             name: getFunctionName(nodePath),
             line: node.loc?.start.line ?? 0,
+            endLine: node.loc?.end.line ?? node.loc?.start.line ?? 0,
+            paramCount: node.params.length,
             complexity: 1,
             maxDepth: 0,
             currentDepth: 0,
+            nestedLines: 0,
           });
         },
         exit(nodePath: any) {
@@ -114,11 +132,52 @@ export function analyzeComplexity(
           if (frame.complexity >= 10 || frame.maxDepth >= 4) {
             issues.push({
               type: 'high-complexity',
+              ruleId: 'high-complexity/branching',
               severity,
               file: filePath,
               line: frame.line,
               description: `Function '${frame.name}' has high branch complexity (${frame.complexity}) and nesting depth ${frame.maxDepth}; split paths or add focused tests.`,
-              confidence: severity === 'high' ? 0.90 : 0.78,
+              confidence: severity === 'high' ? 0.9 : 0.78,
+              snippet: getSnippet(source, frame.line),
+            });
+          }
+
+          if (frame.endLine > frame.line) {
+            const nonBlankLines = sourceLines(source)
+              .slice(frame.line - 1, frame.endLine)
+              .filter((line) => line.trim().length > 0).length;
+
+            // Charge a function only for the code it owns. A function whose
+            // body is mostly nested handlers (visitors, callbacks, route
+            // definitions) is a container, and reporting it alongside every
+            // handler inside it counted the same lines many times over.
+            const ownLines = nonBlankLines - frame.nestedLines;
+            const parent = stack[stack.length - 1];
+            if (parent) parent.nestedLines += nonBlankLines;
+
+            if (ownLines > LONG_FUNCTION_LINES) {
+              issues.push({
+                type: 'high-complexity',
+                ruleId: 'high-complexity/long-function',
+                severity: 'medium',
+                file: filePath,
+                line: frame.line,
+                description: `Function '${frame.name}' contains ${ownLines} non-blank lines of its own logic; split multi-responsibility logic into smaller units.`,
+                confidence: 0.76,
+                snippet: getSnippet(source, frame.line),
+              });
+            }
+          }
+
+          if (frame.paramCount > 5 && frame.name !== 'anonymous') {
+            issues.push({
+              type: 'high-complexity',
+              ruleId: 'high-complexity/parameter-count',
+              severity: 'low',
+              file: filePath,
+              line: frame.line,
+              description: `Function '${frame.name}' accepts ${frame.paramCount} parameters; prefer an options object or smaller API surface.`,
+              confidence: 0.68,
               snippet: getSnippet(source, frame.line),
             });
           }
@@ -126,13 +185,14 @@ export function analyzeComplexity(
           const params = (nodePath.node.params as t.Node[])
             .filter(t.isIdentifier)
             .filter((p: t.Identifier) => !p.typeAnnotation)
-            .map(p => (p as t.Identifier).name);
+            .map((p) => (p as t.Identifier).name);
           if (params.length > 0 && frame.name !== 'anonymous') {
             const paramNames = new Set(params);
             const unsafe = usesParamUnsafely(nodePath, paramNames);
             if (unsafe && !hasValidationGuard(nodePath, paramNames)) {
               issues.push({
                 type: 'unguarded-input',
+                ruleId: 'unguarded-input/unchecked-parameter',
                 severity: 'medium',
                 file: filePath,
                 line: frame.line,
@@ -171,7 +231,7 @@ export function analyzeComplexity(
 
 function dedup(issues: Issue[]): Issue[] {
   const seen = new Set<string>();
-  return issues.filter(i => {
+  return issues.filter((i) => {
     const key = `${i.type}:${i.line}:${i.description}`;
     if (seen.has(key)) return false;
     seen.add(key);

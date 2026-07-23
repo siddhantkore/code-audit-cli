@@ -25,7 +25,11 @@ function analysis(relativePath: string, overrides: Partial<FileAnalysis> = {}): 
   };
 }
 
-function projectFile(relativePath: string, source: string, overrides: Partial<FileAnalysis> = {}): ProjectAnalyzerFile {
+function projectFile(
+  relativePath: string,
+  source: string,
+  overrides: Partial<FileAnalysis> = {}
+): ProjectAnalyzerFile {
   return {
     analysis: analysis(relativePath, overrides),
     source,
@@ -67,8 +71,12 @@ describe('facts, project analysis, and issue intelligence', () => {
     const facts = collectFileFacts(parseOrThrow(source, 'facts.js'));
 
     expect(facts.imports).toEqual(expect.arrayContaining(['./service', 'fs']));
-    expect(facts.exports).toEqual(expect.arrayContaining(['named', 'renamed', 'Runner', 'helper', 'extra']));
-    expect(facts.functions).toEqual(expect.arrayContaining(['named', 'value', 'helper', 'extra', 'localArrow', 'method']));
+    expect(facts.exports).toEqual(
+      expect.arrayContaining(['named', 'renamed', 'Runner', 'helper', 'extra'])
+    );
+    expect(facts.functions).toEqual(
+      expect.arrayContaining(['named', 'value', 'helper', 'extra', 'localArrow', 'method'])
+    );
   });
 
   /**
@@ -108,15 +116,19 @@ describe('facts, project analysis, and issue intelligence', () => {
         exports: ['calcTwo'],
         functions: ['calcTwo'],
       }),
-      projectFile('src/a.test.ts', 'import { a } from "./a"; test("a", () => expect(a).toBeDefined());', {
-        isTest: true,
-        imports: ['./a'],
-      }),
+      projectFile(
+        'src/a.test.ts',
+        'import { a } from "./a"; test("a", () => expect(a).toBeDefined());',
+        {
+          isTest: true,
+          imports: ['./a'],
+        }
+      ),
     ];
 
     const result = runProjectAnalyzers(files);
     const allIssues = Array.from(result.issuesByFile.values()).flat();
-    const descriptions = allIssues.map(item => item.description).join('\n');
+    const descriptions = allIssues.map((item) => item.description).join('\n');
 
     expect(result.dependencyEdges).toBe(3);
     expect(result.duplicateBlocks).toBeGreaterThanOrEqual(1);
@@ -125,7 +137,47 @@ describe('facts, project analysis, and issue intelligence', () => {
     expect(descriptions).toContain('high fan-in');
     expect(descriptions).toContain('Repeated logic block');
     expect(descriptions).toContain('No nearby or importing test file found');
-    expect(allIssues.some(item => item.file.endsWith('/src/a.ts') && item.type === 'missing-test-coverage')).toBe(false);
+    expect(
+      allIssues.some(
+        (item) => item.file.endsWith('/src/a.ts') && item.type === 'missing-test-coverage'
+      )
+    ).toBe(false);
+  });
+
+  /**
+   * Method: verify cross-file import validation catches generated paths that do not exist.
+   * This protects the hallucination signal that requires project-level file knowledge.
+   */
+  it('flags unresolved relative imports while ignoring non-source asset imports', () => {
+    const files: ProjectAnalyzerFile[] = [
+      projectFile(
+        'src/service.ts',
+        `
+        import { missing } from "./missing";
+        import styles from "./service.css";
+        export function service() { return missing; }
+      `,
+        {
+          imports: ['./missing', './service.css'],
+          exports: ['service'],
+          functions: ['service'],
+        }
+      ),
+    ];
+
+    const result = runProjectAnalyzers(files);
+    const allIssues = Array.from(result.issuesByFile.values()).flat();
+
+    expect(allIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'hallucination-pattern',
+          severity: 'high',
+          description: expect.stringContaining("Relative import './missing' does not resolve"),
+        }),
+      ])
+    );
+    expect(allIssues.some((item) => item.description.includes('service.css'))).toBe(false);
   });
 
   /**
@@ -159,13 +211,14 @@ describe('facts, project analysis, and issue intelligence', () => {
         ],
       }),
       analysis('src/generated.ts', {
-        issues: [
-          issue('duplicate-logic', '/project/src/generated.ts', 1),
-        ],
+        issues: [issue('duplicate-logic', '/project/src/generated.ts', 1)],
       }),
     ];
     const sources = new Map([
-      ['/project/src/config.ts', 'const supportedFormats = ["jpg", "png", "webp"];\nreturn request("/users");'],
+      [
+        '/project/src/config.ts',
+        'const supportedFormats = ["jpg", "png", "webp"];\nreturn request("/users");',
+      ],
       ['/project/src/__tests__/setup.test.ts', 'global.fetch = jest.fn();'],
       ['/project/src/generated.ts', '// code-audit-ignore-file\nconst x = true;'],
     ]);
@@ -180,26 +233,34 @@ describe('facts, project analysis, and issue intelligence', () => {
       cliIgnoreRules: [],
     });
 
-    const configListIssue = result.activeIssues.find(item => item.type === 'hardcoded-data');
-    const requestIssue = result.activeIssues.find(item => item.type === 'missing-error-handling');
-    const testSideEffect = result.activeIssues.find(item => item.type === 'side-effect');
+    const configListIssue = result.activeIssues.find((item) => item.type === 'hardcoded-data');
+    const requestIssue = result.activeIssues.find((item) => item.type === 'missing-error-handling');
+    const testSideEffect = result.activeIssues.find((item) => item.type === 'side-effect');
 
-    expect(configListIssue).toEqual(expect.objectContaining({
-      severity: 'low',
-      confidence: 0.62,
-      confidenceReason: expect.stringContaining('Downgraded'),
-    }));
-    expect(requestIssue).toEqual(expect.objectContaining({
-      confidence: 0.62,
-      confidenceReason: expect.stringContaining('shared request wrapper'),
-    }));
+    expect(configListIssue).toEqual(
+      expect.objectContaining({
+        severity: 'low',
+        confidence: 0.62,
+        confidenceReason: expect.stringContaining('Downgraded'),
+      })
+    );
+    expect(requestIssue).toEqual(
+      expect.objectContaining({
+        confidence: 0.62,
+        confidenceReason: expect.stringContaining('shared request wrapper'),
+      })
+    );
     expect(testSideEffect?.rank).toBeGreaterThanOrEqual(82);
-    expect(result.suppressedIssues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'secret-risk', suppressedBy: 'config' }),
-      expect.objectContaining({ type: 'duplicate-logic', suppressedBy: 'inline' }),
-    ]));
+    expect(result.suppressedIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'secret-risk', suppressedBy: 'config' }),
+        expect.objectContaining({ type: 'duplicate-logic', suppressedBy: 'inline' }),
+      ])
+    );
     expect(result.issueGroups.length).toBeGreaterThan(0);
-    expect(result.priorityGroups[0].rank).toBeGreaterThanOrEqual(result.priorityGroups.at(-1)?.rank ?? 0);
+    expect(result.priorityGroups[0].rank).toBeGreaterThanOrEqual(
+      result.priorityGroups.at(-1)?.rank ?? 0
+    );
     expect(result.hotspots[0].relativePath).toBe('src/__tests__/setup.test.ts');
   });
 
@@ -213,7 +274,8 @@ describe('facts, project analysis, and issue intelligence', () => {
         issues: [
           issue('missing-test-coverage', '/project/eslint.config.js', 1, {
             severity: 'high',
-            description: 'Project has no test files; this source surface has no regression safety net.',
+            description:
+              'Project has no test files; this source surface has no regression safety net.',
           }),
         ],
       }),
@@ -226,9 +288,7 @@ describe('facts, project analysis, and issue intelligence', () => {
         ],
       }),
       analysis('src/generated/client.ts', {
-        issues: [
-          issue('secret-risk', '/project/src/generated/client.ts', 1),
-        ],
+        issues: [issue('secret-risk', '/project/src/generated/client.ts', 1)],
       }),
     ];
     const sources = new Map([
@@ -247,21 +307,25 @@ describe('facts, project analysis, and issue intelligence', () => {
       cliIgnoreRules: ['hallucination-pattern'],
     });
 
-    expect(result.activeIssues).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        type: 'missing-test-coverage',
-        severity: 'low',
-        confidenceReason: expect.stringContaining('tool configuration'),
-      }),
-      expect.objectContaining({
-        type: 'duplicate-logic',
-        severity: 'low',
-        confidenceReason: expect.stringContaining('UI/chart scaffolding'),
-      }),
-    ]));
-    expect(result.suppressedIssues).toEqual(expect.arrayContaining([
-      expect.objectContaining({ type: 'secret-risk', suppressedBy: 'config' }),
-      expect.objectContaining({ type: 'hallucination-pattern', suppressedBy: 'cli' }),
-    ]));
+    expect(result.activeIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'missing-test-coverage',
+          severity: 'low',
+          confidenceReason: expect.stringContaining('configuration file'),
+        }),
+        expect.objectContaining({
+          type: 'duplicate-logic',
+          severity: 'low',
+          confidenceReason: expect.stringContaining('UI/chart scaffolding'),
+        }),
+      ])
+    );
+    expect(result.suppressedIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'secret-risk', suppressedBy: 'config' }),
+        expect.objectContaining({ type: 'hallucination-pattern', suppressedBy: 'cli' }),
+      ])
+    );
   });
 });

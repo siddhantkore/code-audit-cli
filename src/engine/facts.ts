@@ -32,7 +32,10 @@ function functionName(nodePath: any): string | null {
 
 function exportName(declaration: t.Declaration | t.Expression | null | undefined): string | null {
   if (!declaration) return null;
-  if ((t.isFunctionDeclaration(declaration) || t.isClassDeclaration(declaration)) && declaration.id) {
+  if (
+    (t.isFunctionDeclaration(declaration) || t.isClassDeclaration(declaration)) &&
+    declaration.id
+  ) {
     return declaration.id.name;
   }
   if (t.isVariableDeclaration(declaration)) {
@@ -55,8 +58,11 @@ export function collectFileFacts(ast: ParsedAST): FileFacts {
 
       CallExpression(nodePath) {
         const node = nodePath.node;
-        if (t.isIdentifier(node.callee) && node.callee.name === 'require' &&
-            t.isStringLiteral(node.arguments[0])) {
+        if (
+          t.isIdentifier(node.callee) &&
+          node.callee.name === 'require' &&
+          t.isStringLiteral(node.arguments[0])
+        ) {
           imports.add(node.arguments[0].value);
         }
       },
@@ -79,22 +85,41 @@ export function collectFileFacts(ast: ParsedAST): FileFacts {
       AssignmentExpression(nodePath) {
         const left = nodePath.node.left;
         if (!t.isMemberExpression(left)) return;
-        if (t.isIdentifier(left.object) && left.object.name === 'exports' &&
-            t.isIdentifier(left.property)) {
+        if (
+          t.isIdentifier(left.object) &&
+          left.object.name === 'exports' &&
+          t.isIdentifier(left.property)
+        ) {
           exports.add(left.property.name);
         }
-        if (t.isMemberExpression(left.object) &&
-            t.isIdentifier(left.object.object) && left.object.object.name === 'module' &&
-            t.isIdentifier(left.object.property) && left.object.property.name === 'exports') {
-          exports.add(t.isIdentifier(left.property) ? left.property.name : 'module.exports');
+        if (
+          t.isMemberExpression(left.object) &&
+          t.isIdentifier(left.object.object) &&
+          left.object.object.name === 'module' &&
+          t.isIdentifier(left.object.property) &&
+          left.object.property.name === 'exports'
+        ) {
+          exports.add(
+            t.isIdentifier(left.property)
+              ? left.property.name
+              : t.isStringLiteral(left.property)
+                ? left.property.value
+                : 'module.exports'
+          );
         }
-        if (t.isIdentifier(left.object) && left.object.name === 'module' &&
-            t.isIdentifier(left.property) && left.property.name === 'exports') {
+        if (
+          t.isIdentifier(left.object) &&
+          left.object.name === 'module' &&
+          t.isIdentifier(left.property) &&
+          left.property.name === 'exports'
+        ) {
           exports.add('module.exports');
         }
       },
 
-      'FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod'(nodePath: any) {
+      'FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod'(
+        nodePath: any
+      ) {
         const name = functionName(nodePath);
         if (name) functions.add(name);
       },

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>code-audit-cli — Static Audit Tool for AI-Generated Code</title>
+  <link rel="icon" type="image/svg+xml" href="/docs/logo.svg">
   <meta name="description" content="Detect hardcoded data, hallucinations, weak tests, and fragile logic in AI-generated JavaScript and TypeScript. Get a Trust Score. Fix with confidence.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1154,8 +1155,11 @@
             <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--html</span></span></div>
             <div class="code-c" style="padding-left:20px;"># Full HTML dashboard</div>
             <div>&nbsp;</div>
+            <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--markdown</span></span></div>
+            <div class="code-c" style="padding-left:20px;"># Full Markdown report</div>
+            <div>&nbsp;</div>
             <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--all</span></span></div>
-            <div class="code-c" style="padding-left:20px;"># CLI + JSON + HTML at once</div>
+            <div class="code-c" style="padding-left:20px;"># CLI + JSON + HTML + SARIF + Markdown + fix-prompt</div>
             <div>&nbsp;</div>
             <div class="code-line"><span class="code-ps">$</span><span>code-audit-cli scan ./src <span class="code-flag">--ignore-rules</span> <span class="code-str">hallucination-pattern</span></span></div>
             <div class="code-c" style="padding-left:20px;"># Suppress specific rule</div>

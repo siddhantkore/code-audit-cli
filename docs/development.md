@@ -80,6 +80,11 @@ To preview with a local static server:
 ```bash
 npx docsify-cli serve docs
 ```
+OR
+
+```bash
+npm run docs
+```
 
 You can also open `docs/README.md` directly in an editor.
 

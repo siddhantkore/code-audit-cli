@@ -5,23 +5,27 @@ JSON output is intended for automation, dashboards, CI summaries, and historical
 Generate JSON:
 
 ```bash
-code-audit scan . --json
+code-audit-cli scan . --json
 ```
 
 Generate all formats:
 
 ```bash
-code-audit scan . --all --output-dir ./audit-reports
+code-audit-cli scan . --all --output-dir ./audit-reports
 ```
+
+`--all` writes JSON, HTML, SARIF, Markdown, and fix-prompt reports. The terminal output remains summary-only.
 
 ## Top-Level Fields
 
 | Field | Description |
 |-------|-------------|
+| `schemaVersion` | Report schema version (`2`) |
 | `score` | Final trust score |
 | `risk` | `low`, `medium`, or `high` |
 | `timestamp` | ISO timestamp |
 | `project` | Scanned project path |
+| `notes` | Scan warnings, such as tests found outside the scanned path |
 | `subScores` | Four trust score dimensions |
 | `scoreExplanation` | Weights, deductions, and scoring notes |
 | `metrics` | LOC, file, dependency, duplicate metrics |
@@ -29,7 +33,7 @@ code-audit scan . --all --output-dir ./audit-reports
 | `hotspots` | Ranked risky files |
 | `issueGroups` | Grouped findings |
 | `issues` | Active findings |
-| `suppressedIssues` | Suppressed findings |
+| `suppressedIssues` | Suppressed findings, with `suppressedBy` (`inline`, `config`, `cli`, `context`) and `calibrationReason` |
 | `recommendations` | Project-level recommendations |
 
 ## Example Issue
@@ -37,8 +41,9 @@ code-audit scan . --all --output-dir ./audit-reports
 ```json
 {
   "type": "missing-error-handling",
+  "ruleId": "missing-error-handling/io-call",
   "severity": "medium",
-  "rank": 72,
+  "rank": 46,
   "file": "src/services/api.js",
   "line": 5,
   "description": "I/O or external call 'fetch()' has no obvious try/catch or .catch() handling.",
@@ -60,3 +65,13 @@ Prefer gating on:
 - Growth in `hotspots`
 
 Avoid gating only on raw issue count because grouping and suppression are more meaningful than total volume.
+
+`ruleId` is the stable identifier to gate on when you care about one specific check; `type` remains the broader category.
+
+CLI gates are available for simple CI policies:
+
+```bash
+code-audit-cli scan . --fail-on high
+code-audit-cli scan . --max-issues 20
+code-audit-cli scan . --min-score 75
+```
